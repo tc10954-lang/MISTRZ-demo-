@@ -635,3 +635,243 @@ Renderer.prototype.render = function (engine) {
 
   ctx.restore();
 };
+// 8. Fix Player 1 ("MISTRZ") & Player 2 ("ISKA" / "KOWAL") Array Indexes + Distinct Kowal Visuals
+const _origResetFixNames = GameEngine.prototype.reset;
+GameEngine.prototype.reset = function () {
+  _origResetFixNames.call(this);
+  const p1 = this.state.fighters.at(0);
+  const p2 = this.state.fighters.at(1);
+  p1.name = 'MISTRZ';
+
+  if (activeEnemyId === 'KOWAL') {
+    p2.name = 'KOWAL';
+    p2.color = '#334155';
+    p2.accent = '#f97316';
+    p2.hp = 1250;
+    p2.maxHp = 1250;
+    p2.moves = buildKowalMoves();
+    p2.stats = {
+      walkFwd: toFixed(2.7),
+      walkBack: toFixed(2.2),
+      jumpY: toFixed(-14.2),
+      jumpX: toFixed(3.8),
+      grav: toFixed(0.95),
+    };
+    Object.assign(ENEMY_LINES, KOWAL_LINES);
+  } else {
+    p2.name = 'ISKA';
+    Object.assign(ENEMY_LINES, ISKA_LINES);
+  }
+};
+engine.reset();
+
+// Override Kowal's visual renderer so he towers over Mistrz with a bald head, thick mustache, iron pauldron & molten gauntlets
+const _prevDrawFighterKowal = Renderer.prototype.drawFighter;
+Renderer.prototype.drawFighter = function (f, frame, camX, floorY) {
+  if (f.name !== 'KOWAL') {
+    _prevDrawFighterKowal.call(this, f, frame, camX, floorY);
+    return;
+  }
+
+  const { ctx } = this;
+  const x = camX + toPixels(f.x);
+  const y = floorY + toPixels(f.y);
+  const dir = f.facing;
+  const breathe = Math.sin(frame * 0.08) * 2;
+  const walkPhase = (f.state === 'WALK_FORWARD' || f.state === 'WALK_BACK') ? frame * 0.18 : 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Wide heavyweight shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+  ctx.beginPath();
+  ctx.ellipse(0, -toPixels(f.y), 54, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (f.superMeter >= 1000) {
+    const aura = ctx.createRadialGradient(0, -85, 14, 0, -85, 105);
+    aura.addColorStop(0, 'rgba(249, 115, 22, 0.45)');
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -85, 105 + Math.sin(frame * 0.25) * 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Towering heavyweight scale (18% wider, 15% taller than Mistrz)
+  ctx.scale(dir * 1.18, 1.15);
+
+  if (f.state === 'KNOCKDOWN') {
+    this.drawJointLimb(-55, -16, 0, -20, 55, -14, 22, '#292524', '#090d16');
+    ctx.fillStyle = '#d69e72';
+    ctx.beginPath();
+    ctx.arc(-58, -18, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  let strikeAmt = 0;
+  let torsoLean = 10;
+  let isKick = false;
+  let isActive = false;
+
+  if (f.state === 'ATTACK' && f.currentMove) {
+    const m = f.currentMove;
+    const sf = f.stateFrame;
+    isKick = m.id.includes('K') && !m.id.startsWith('QCB');
+    isActive = sf >= m.startup && sf < m.startup + m.active;
+
+    if (sf < m.startup) {
+      const t = sf / Math.max(1, m.startup);
+      strikeAmt = -0.4 * Math.sin(t * Math.PI * 0.5);
+      torsoLean = -14 * t;
+    } else if (sf < m.startup + m.active) {
+      strikeAmt = 1.0;
+      torsoLean = 24;
+    } else {
+      const recT = (sf - (m.startup + m.active)) / Math.max(1, m.recovery);
+      strikeAmt = Math.max(0, 1.0 - recT * 1.1);
+      torsoLean = 24 * (1 - recT) + 10 * recT;
+    }
+  } else if (f.state === 'HITSTUN') {
+    torsoLean = -20;
+  }
+
+  const crouch = f.state === 'CROUCH' || (f.currentMove && f.currentMove.id.startsWith('CR_'));
+  const hipX = crouch ? -4 : 0;
+  const hipY = crouch ? -50 : -74 + breathe * 0.3;
+  const shoulderX = hipX + torsoLean;
+  const shoulderY = (crouch ? -94 : -130) + breathe;
+  const headX = shoulderX + 6;
+  const headY = shoulderY - 20;
+
+  const skinCol = '#d69e72';
+  const pantsCol = '#1c1917';
+
+  // Heavy Blacksmith Trousers + Steel-Toed Forge Boots
+  const stride = walkPhase ? Math.sin(walkPhase) * 14 : 0;
+  this.drawJointLimb(hipX - 6, hipY, hipX - 14 - stride * 0.5, hipY * 0.5, -26 - stride, -6, 19, pantsCol, '#090d16');
+  ctx.fillStyle = '#44403c';
+  ctx.fillRect(-34 - stride, -14, 18, 14);
+
+  let frontAnkleX = crouch ? 34 : 26 + stride;
+  let frontAnkleY = -6;
+  if (isKick && strikeAmt > 0) {
+    frontAnkleX = 26 + 68 * strikeAmt;
+    frontAnkleY = -6 - 65 * strikeAmt;
+  }
+  this.drawJointLimb(hipX + 8, hipY, (hipX + frontAnkleX) * 0.5 + 10, hipY * 0.5, frontAnkleX, frontAnkleY, 20, pantsCol, '#090d16');
+  ctx.fillStyle = '#44403c';
+  ctx.fillRect(frontAnkleX - 6, frontAnkleY - 8, 18, 14);
+
+  // Barrel-Chested Torso + Crossed Leather Straps + Blacksmith Apron
+  ctx.fillStyle = f.state === 'HITSTUN' ? '#fca5a5' : skinCol;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(shoulderX - 28, shoulderY);
+  ctx.lineTo(shoulderX + 30, shoulderY);
+  ctx.lineTo(hipX + 22, hipY + 4);
+  ctx.lineTo(hipX - 22, hipY + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Heavy Dark Leather Forge Apron
+  ctx.fillStyle = '#3f1d0b';
+  ctx.beginPath();
+  ctx.moveTo(shoulderX - 12, shoulderY + 2);
+  ctx.lineTo(shoulderX + 18, shoulderY + 2);
+  ctx.lineTo(hipX + 20, hipY + 22);
+  ctx.lineTo(hipX - 20, hipY + 22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Forged Steel Shoulder Pauldron (distinctive silhouette!)
+  ctx.fillStyle = '#57534e';
+  ctx.strokeStyle = '#f97316';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(shoulderX + 18, shoulderY + 4, 18, Math.PI, Math.PI * 2.15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Molten-Core Belt Buckle
+  ctx.fillStyle = '#292524';
+  ctx.fillRect(hipX - 22, hipY - 5, 44, 11);
+  ctx.fillStyle = '#f97316';
+  ctx.beginPath();
+  ctx.arc(hipX + 6, hipY, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bald Strongman Head + Thick Handlebar Mustache (No Headband!)
+  ctx.fillStyle = skinCol;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(headX, headY, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Heavy Brow & Thick Handlebar Mustache
+  ctx.fillStyle = '#292524';
+  ctx.fillRect(headX + 2, headY - 6, 12, 4);
+  ctx.beginPath();
+  ctx.moveTo(headX + 2, headY + 4);
+  ctx.quadraticCurveTo(headX + 14, headY + 2, headX + 18, headY + 12);
+  ctx.lineTo(headX + 12, headY + 13);
+  ctx.quadraticCurveTo(headX + 8, headY + 7, headX + 2, headY + 8);
+  ctx.closePath();
+  ctx.fill();
+
+  // Massive Arms + Glowing Molten-Iron Gauntlets
+  let leadFistX = shoulderX + 34;
+  let leadFistY = shoulderY + 18 + breathe;
+  let rearFistX = shoulderX - 14;
+  let rearFistY = shoulderY + 22 - breathe;
+
+  if (!isKick && strikeAmt !== 0) {
+    if (strikeAmt < 0) {
+      leadFistX = shoulderX + 12;
+      leadFistY = shoulderY + 22;
+    } else {
+      const isUp = f.currentMove.id.startsWith('DP') || f.currentMove.id === 'CR_HP';
+      const reachX = isUp ? shoulderX + 42 : shoulderX + 94;
+      const reachY = isUp ? shoulderY - 52 : shoulderY + 10;
+      leadFistX = shoulderX + 34 + (reachX - (shoulderX + 34)) * strikeAmt;
+      leadFistY = shoulderY + 18 + (reachY - (shoulderY + 18)) * strikeAmt;
+    }
+  }
+
+  this.drawJointLimb(shoulderX - 18, shoulderY + 6, rearFistX - 10, rearFistY + 14, rearFistX, rearFistY, 15, skinCol, '#090d16');
+  this.drawGlove(rearFistX, rearFistY, '#ea580c');
+
+  const elbowX = (shoulderX + 18 + leadFistX) * 0.5 - 4;
+  const elbowY = Math.max(shoulderY + 20, (shoulderY + leadFistY) * 0.5 + 12);
+  this.drawJointLimb(shoulderX + 18, shoulderY + 6, elbowX, elbowY, leadFistX, leadFistY, 16, skinCol, '#090d16');
+  this.drawGlove(leadFistX, leadFistY, '#ea580c');
+
+  if (isActive && f.currentMove) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.92)';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(leadFistX - 14, leadFistY, 30, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (f.state === 'BLOCKSTUN') {
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(shoulderX + 16, shoulderY + 18, 56, -Math.PI * 0.4, Math.PI * 0.4);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+};
