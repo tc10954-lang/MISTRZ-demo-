@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MISTRZ — 60 FPS Arcade Fighter</title>
+  <title>MISTRZ</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -15,7 +15,7 @@
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      gap: 12px;
+      gap: 10px;
     }
     canvas {
       border: 2px solid #334155;
@@ -37,8 +37,8 @@
   <div class="controls">
     <strong>P1:</strong> WASD Move | U=LP, I=HP, J=LK, K=HK |
     <strong>Specials:</strong> ↓↘→+P (Blast), →↓↘+P (Uppercut), ↓↙←+K (Spin Kick), ↓↘→↓↘→+P (SUPER)<br/>
-    <strong>Tools:</strong> [F1] Hitboxes & Frame Data | [F2] Step 1 Frame | [F3] Pause | [T] Toggle P2 AI/Human (Arrows + N/M/,/.) | [R] Reset
+    <strong>Chromebook Keys:</strong> [H] Hitboxes | [G] Step 1 Frame | [P] Pause | [T] P2 AI/Human (Arrows + N/M/,/.) | [R] Reset
   </div>
-  <script type="module" src="/src/main.ts"></script>
+  <script src="game.js"></script>
 </body>
 </html>
