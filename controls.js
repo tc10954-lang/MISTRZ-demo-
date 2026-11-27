@@ -87,11 +87,20 @@ getP2Input = function () {
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') e.preventDefault();
 });
-// 5. Fair, Human-Like Sparring AI (No Frame-1 Input Reading!)
+
+
+// 5. 3-Tier Arcade AI ([1] Easy, [2] Medium, [3] Hard)
+let aiDifficulty = 2; // 1 = Easy, 2 = Medium, 3 = Hard
 let aiBlockDecision = false;
 let aiGuessLow = false;
 let aiLastSeenMoveFrame = -1;
 let aiRecoveryCooldown = 0;
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Digit1') aiDifficulty = 1;
+  if (e.code === 'Digit2') aiDifficulty = 2;
+  if (e.code === 'Digit3') aiDifficulty = 3;
+});
 
 getAIInput = function () {
   const [p1, p2] = engine.state.fighters;
@@ -99,20 +108,31 @@ getAIInput = function () {
   const back = p2.facing === 1 ? BTN.LEFT : BTN.RIGHT;
   const fwd = p2.facing === 1 ? BTN.RIGHT : BTN.LEFT;
 
-  if (aiRecoveryCooldown > 0) {
-    aiRecoveryCooldown--;
-    return 0; // Leaves a fair opening after attacking
+  // Hit-confirm combo follow-up! If bot just landed a hit, cancel into Special or Super
+  if (p2.state === 'ATTACK' && p2.hasHit && aiDifficulty >= 2) {
+    if (p2.superMeter >= 1000 && aiDifficulty === 3) return BTN.SUPER;
+    if (Math.random() < (aiDifficulty === 3 ? 0.85 : 0.45)) return BTN.SPECIAL;
   }
 
-  // Decide ONCE per P1 attack whether the bot reacts in time and whether it guesses High or Low
+  if (aiRecoveryCooldown > 0) {
+    aiRecoveryCooldown--;
+    return 0;
+  }
+
+  // Human-like reaction to P1 attacks (no Frame-1 cheating)
+  const blockChance = aiDifficulty === 1 ? 0.35 : aiDifficulty === 2 ? 0.65 : 0.82;
+  const reactFrame = aiDifficulty === 1 ? 7 : aiDifficulty === 2 ? 5 : 3;
+
   if (p1.state === 'ATTACK' && p1.currentMove) {
     if (aiLastSeenMoveFrame !== p1.stateFrame && p1.stateFrame === 1) {
       aiLastSeenMoveFrame = p1.stateFrame;
-      aiBlockDecision = Math.random() < 0.45; // 45% block chance instead of 100%
-      aiGuessLow = Math.random() < 0.5;       // 50/50 guess between standing and crouching guard
+      aiBlockDecision = Math.random() < blockChance;
+      // On Hard, bot recognizes low attacks more reliably; on Medium it guesses 65% right
+      const isActualLow = p1.currentMove.id === 'CR_LK' || p1.currentMove.id === 'CR_HK';
+      const smartRead = Math.random() < (aiDifficulty === 3 ? 0.85 : 0.6);
+      aiGuessLow = smartRead ? isActualLow : !isActualLow;
     }
-    // Slight 5-frame human reaction delay before raising guard
-    if (aiBlockDecision && p1.stateFrame >= 5 && dist < 175000) {
+    if (aiBlockDecision && p1.stateFrame >= reactFrame && dist < 185000) {
       return back | (aiGuessLow ? BTN.DOWN : 0);
     }
     return 0;
@@ -120,20 +140,37 @@ getAIInput = function () {
     aiLastSeenMoveFrame = -1;
   }
 
-  // Fair spacing & telegraphed offense with cooldowns
-  const cycle = engine.state.frame % 150;
-  if (dist > 250000 && cycle < 50) return fwd;
-  if (dist > 160000 && cycle === 70) {
-    aiRecoveryCooldown = 32;
-    return BTN.SPECIAL; // Occasional fireball/rush
+  // Anti-air jump-ins
+  if (p1.y < -45000 && dist < 145000 && p2.state === 'IDLE' && aiDifficulty >= 2) {
+    aiRecoveryCooldown = 26;
+    return BTN.UP | BTN.SPECIAL;
   }
-  if (dist < 115000 && cycle === 40) {
-    aiRecoveryCooldown = 24;
-    return BTN.DOWN | BTN.LK;
+
+  // Active footsies, spacing, and mixups
+  const pace = aiDifficulty === 1 ? 110 : aiDifficulty === 2 ? 75 : 52;
+  const cycle = engine.state.frame % pace;
+
+  if (dist > 230000) {
+    if (cycle === 20 && Math.random() < 0.45) {
+      aiRecoveryCooldown = 28;
+      return BTN.SPECIAL; // Mid-range fireball / rush
+    }
+    return fwd; // Close distance actively
   }
-  if (dist < 135000 && cycle === 110) {
-    aiRecoveryCooldown = 28;
-    return BTN.LP;
+
+  if (dist < 125000 && cycle === 15) {
+    aiRecoveryCooldown = aiDifficulty === 3 ? 14 : 22;
+    const roll = Math.random();
+    if (roll < 0.4) return BTN.DOWN | BTN.LK; // Fast low check
+    if (roll < 0.75) return BTN.LP;          // Fast jab pressure
+    return fwd | BTN.HP;                     // Overhead mixup!
   }
-  return 0;
+
+  if (dist < 155000 && cycle === 40) {
+    aiRecoveryCooldown = 22;
+    return Math.random() < 0.5 ? BTN.HK : BTN.DOWN | BTN.HK;
+  }
+
+  // Slight micro-spacing shimmy
+  return cycle < pace * 0.4 ? fwd : back;
 };
