@@ -35,7 +35,6 @@ class Renderer {
   drawStage(frame, camX, floorY, w, h, stageHalfW) {
     const { ctx } = this;
 
-    // 1. Deep twilight sky + glowing full moon
     const sky = ctx.createLinearGradient(0, 0, 0, floorY);
     sky.addColorStop(0, '#050816');
     sky.addColorStop(0.55, '#111936');
@@ -43,7 +42,6 @@ class Renderer {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, floorY);
 
-    // Moon with atmospheric halo
     const moonX = w * 0.72 + (camX - w / 2) * 0.12;
     const moonY = 125;
     const halo = ctx.createRadialGradient(moonX, moonY, 15, moonX, moonY, 130);
@@ -60,7 +58,6 @@ class Renderer {
     ctx.arc(moonX, moonY, 42, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Parallax mountains & castle silhouette
     ctx.fillStyle = '#0b1024';
     ctx.beginPath();
     ctx.moveTo(0, floorY);
@@ -72,18 +69,15 @@ class Renderer {
     ctx.closePath();
     ctx.fill();
 
-    // 3. Dojo roof eaves, wooden pillars & shoji screens
     const dojoLeft = camX - stageHalfW - 80;
     const dojoWidth = stageHalfW * 2 + 160;
 
-    // Warm backlit shoji paper panels
     const shojiGrad = ctx.createLinearGradient(0, floorY - 290, 0, floorY);
     shojiGrad.addColorStop(0, '#451a03');
     shojiGrad.addColorStop(1, '#78350f');
     ctx.fillStyle = shojiGrad;
     ctx.fillRect(dojoLeft, floorY - 290, dojoWidth, 290);
 
-    // Shoji lattice grid
     ctx.strokeStyle = 'rgba(253, 224, 71, 0.14)';
     ctx.lineWidth = 2;
     for (let x = dojoLeft; x <= dojoLeft + dojoWidth; x += 48) {
@@ -99,7 +93,6 @@ class Renderer {
       ctx.stroke();
     }
 
-    // Center calligraphy scroll ("MISTRZ")
     const scrollX = camX;
     ctx.fillStyle = '#fefce8';
     ctx.fillRect(scrollX - 42, floorY - 255, 84, 155);
@@ -111,7 +104,6 @@ class Renderer {
     ctx.textAlign = 'center';
     ctx.fillText('MISTRZ', scrollX, floorY - 172);
 
-    // Heavy crimson pillars & swaying lanterns
     for (let x = -stageHalfW; x <= stageHalfW; x += 280) {
       const px = camX + x;
       const pGrad = ctx.createLinearGradient(px - 20, 0, px + 20, 0);
@@ -121,7 +113,6 @@ class Renderer {
       ctx.fillStyle = pGrad;
       ctx.fillRect(px - 20, floorY - 320, 40, 320);
 
-      // Lantern glow
       const sway = Math.sin(frame * 0.04 + x) * 4;
       const lx = px + sway;
       const ly = floorY - 245;
@@ -139,7 +130,6 @@ class Renderer {
       ctx.fill();
     }
 
-    // 4. Polished hardwood dojo floor with perspective planks
     const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
     floorGrad.addColorStop(0, '#78350f');
     floorGrad.addColorStop(0.3, '#451a03');
@@ -161,183 +151,208 @@ class Renderer {
     const dir = f.facing;
     const isKamil = f.name === 'KAMIL';
     const breathe = Math.sin(frame * 0.12 + f.index) * 2.5;
-    const walkCycle = (f.state === 'WALK_FORWARD' || f.state === 'WALK_BACK') ? Math.sin(frame * 0.25) * 14 : 0;
+    const walkPhase = (f.state === 'WALK_FORWARD' || f.state === 'WALK_BACK') ? frame * 0.28 : 0;
 
     ctx.save();
     ctx.translate(x, y);
 
-    // 1. Soft ground contact shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
     ctx.beginPath();
-    ctx.ellipse(0, -toPixels(f.y), 38, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -toPixels(f.y), 40, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Super Meter Ready Aura
     if (f.superMeter >= 1000) {
-      const aura = ctx.createRadialGradient(0, -70, 10, 0, -70, 85);
-      aura.addColorStop(0, isKamil ? 'rgba(56, 189, 248, 0.35)' : 'rgba(250, 204, 21, 0.35)');
+      const aura = ctx.createRadialGradient(0, -72, 10, 0, -72, 88);
+      aura.addColorStop(0, isKamil ? 'rgba(56, 189, 248, 0.38)' : 'rgba(250, 204, 21, 0.38)');
       aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, -70, 85 + Math.sin(frame * 0.3) * 6, 0, Math.PI * 2);
+      ctx.arc(0, -72, 88 + Math.sin(frame * 0.3) * 6, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Flip horizontally based on facing direction so all vector paths draw right-facing!
     ctx.scale(dir, 1);
 
-    // Knockdown pose
     if (f.state === 'KNOCKDOWN') {
-      this.drawLimb(-45, -14, 45, -14, 18, isKamil ? '#e2e8f0' : '#991b1b', '#0f172a');
-      ctx.fillStyle = '#fde68a';
+      this.drawJointLimb(-48, -14, 0, -18, 48, -12, 16, isKamil ? '#e2e8f0' : '#991b1b', '#0f172a');
+      ctx.fillStyle = '#f5d0a9';
       ctx.beginPath();
-      ctx.arc(-50, -16, 14, 0, Math.PI * 2);
+      ctx.arc(-52, -16, 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
     }
 
+    let strikeAmt = 0;
+    let torsoLean = 6;
+    let isKick = false;
+    let isActive = false;
+    let isUppercut = false;
+    let isLow = false;
+
+    if (f.state === 'ATTACK' && f.currentMove) {
+      const m = f.currentMove;
+      const sf = f.stateFrame;
+      isKick = m.id.includes('K');
+      isUppercut = m.id.startsWith('DP') || m.id === 'CR_HP';
+      isLow = m.id === 'CR_LK' || m.id === 'CR_HK';
+      isActive = sf >= m.startup && sf < m.startup + m.active;
+
+      if (sf < m.startup) {
+        const t = sf / Math.max(1, m.startup);
+        strikeAmt = -0.35 * Math.sin(t * Math.PI * 0.5);
+        torsoLean = -10 * t;
+      } else if (sf < m.startup + m.active) {
+        strikeAmt = 1.0;
+        torsoLean = isUppercut ? -6 : 22;
+      } else {
+        const recT = (sf - (m.startup + m.active)) / Math.max(1, m.recovery);
+        strikeAmt = Math.max(0, 1.0 - recT * 1.15);
+        torsoLean = 22 * (1 - recT) + 6 * recT;
+      }
+    } else if (f.state === 'HITSTUN') {
+      torsoLean = -22;
+    } else if (f.state === 'BLOCKSTUN') {
+      torsoLean = -12;
+    }
+
     const crouch = f.state === 'CROUCH' || (f.currentMove && f.currentMove.id.startsWith('CR_'));
-    const hipY = crouch ? -48 : -68 + breathe * 0.4;
-    const shoulderY = crouch ? -86 : -118 + breathe;
-    const headY = shoulderY - 22;
+    const hipX = crouch ? -4 : 0;
+    const hipY = crouch ? -46 : -68 + breathe * 0.3;
+    const shoulderX = hipX + torsoLean;
+    const shoulderY = (crouch ? -84 : -118) + breathe;
+    const headX = shoulderX + 4;
+    const headY = shoulderY - 21;
 
     const giMain = f.state === 'HITSTUN' ? '#fca5a5' : (isKamil ? '#f8fafc' : '#dc2626');
-    const giShade = isKamil ? '#cbd5e1' : '#991b1b';
-    const pantsColor = isKamil ? '#f1f5f9' : '#1e293b';
-    const skinColor = '#f5d0a9';
+    const pantsCol = isKamil ? '#e2e8f0' : '#1e293b';
+    const skinCol = '#f5d0a9';
 
-    // 3. Back Leg & Front Leg (Articulated with knees & wrapped shins)
-    const backFootX = crouch ? -26 : -18 - walkCycle;
-    const frontFootX = crouch ? 28 : 20 + walkCycle;
-    this.drawLimb(-6, hipY, backFootX - 4, hipY * 0.5, 15, pantsColor, '#0f172a');
-    this.drawLimb(backFootX - 4, hipY * 0.5, backFootX, -6, 13, skinColor, '#0f172a');
+    const stride = walkPhase ? Math.sin(walkPhase) * 18 : 0;
+    const backAnkleX = crouch ? -28 : -22 - stride;
+    const backKneeX = (hipX + backAnkleX) * 0.5 - 8;
+    const backKneeY = hipY * 0.52;
+    this.drawJointLimb(hipX - 4, hipY, backKneeX, backKneeY, backAnkleX, -5, 14, pantsCol, '#0f172a');
 
-    this.drawLimb(8, hipY, frontFootX + 5, hipY * 0.5, 16, pantsColor, '#0f172a');
-    this.drawLimb(frontFootX + 5, hipY * 0.5, frontFootX, -6, 14, skinColor, '#0f172a');
+    let frontAnkleX = crouch ? 30 : 22 + stride;
+    let frontAnkleY = -5;
+    let frontKneeX = (hipX + frontAnkleX) * 0.5 + 12;
+    let frontKneeY = hipY * 0.48;
 
-    // 4. Muscular Torso / Martial Arts Gi V-Neck
+    if (isKick && strikeAmt !== 0) {
+      const ext = Math.max(0, strikeAmt);
+      const targetX = isLow ? 88 : 84;
+      const targetY = isLow ? -18 : (f.currentMove.id === 'ST_HK' ? -115 : -78);
+      frontAnkleX = 22 + (targetX - 22) * ext;
+      frontAnkleY = -5 + (targetY + 5) * ext;
+      frontKneeX = hipX + (frontAnkleX - hipX) * 0.52;
+      frontKneeY = hipY + (frontAnkleY - hipY) * 0.45 - 10 * ext;
+    }
+    this.drawJointLimb(hipX + 6, hipY, frontKneeX, frontKneeY, frontAnkleX, frontAnkleY, 15, pantsCol, '#0f172a');
+
     ctx.fillStyle = giMain;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(-20, shoulderY);
-    ctx.lineTo(22, shoulderY);
-    ctx.lineTo(16, hipY + 4);
-    ctx.lineTo(-16, hipY + 4);
+    ctx.moveTo(shoulderX - 18, shoulderY);
+    ctx.lineTo(shoulderX + 20, shoulderY);
+    ctx.lineTo(hipX + 16, hipY + 4);
+    ctx.lineTo(hipX - 16, hipY + 4);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Gi lapel & chest shading
-    ctx.fillStyle = skinColor;
-    ctx.beginPath();
-    ctx.moveTo(-4, shoulderY);
-    ctx.lineTo(10, shoulderY);
-    ctx.lineTo(4, shoulderY + 24);
-    ctx.closePath();
-    ctx.fill();
-
-    // Flowing Belt / Sash
     ctx.fillStyle = f.accent;
-    ctx.fillRect(-17, hipY - 4, 34, 9);
-    ctx.strokeRect(-17, hipY - 4, 34, 9);
-    const tailWave = Math.sin(frame * 0.2) * 6;
-    this.drawLimb(-14, hipY + 2, -28, hipY + 22 + tailWave, 7, f.accent, '#0f172a');
+    ctx.fillRect(hipX - 17, hipY - 4, 34, 9);
+    ctx.strokeRect(hipX - 17, hipY - 4, 34, 9);
+    const tailWave = Math.sin(frame * 0.22) * 7;
+    this.drawJointLimb(hipX - 14, hipY + 2, hipX - 24, hipY + 14, hipX - 32, hipY + 26 + tailWave, 6, f.accent, '#0f172a');
 
-    // 5. Head, Hair & Flowing Headband Tails
-    ctx.fillStyle = skinColor;
+    ctx.fillStyle = skinCol;
     ctx.beginPath();
-    ctx.arc(2, headY, 15, 0, Math.PI * 2);
+    ctx.arc(headX, headY, 15, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Spiky / Tied Martial Arts Hair
     ctx.fillStyle = isKamil ? '#1e293b' : '#fef08a';
     ctx.beginPath();
-    ctx.arc(0, headY - 4, 15, Math.PI * 0.85, Math.PI * 2.1);
+    ctx.arc(headX - 2, headY - 4, 15, Math.PI * 0.85, Math.PI * 2.1);
     ctx.fill();
 
-    // Headband & trailing ribbon
     ctx.fillStyle = f.accent;
-    ctx.fillRect(-13, headY - 7, 30, 6);
-    const hbWave = Math.sin(frame * 0.25 + f.index) * 7;
-    this.drawLimb(-13, headY - 4, -36, headY + 4 + hbWave, 5, f.accent, '#0f172a');
-    this.drawLimb(-13, headY - 3, -32, headY + 12 - hbWave, 4, f.accent, '#0f172a');
+    ctx.fillRect(headX - 14, headY - 7, 30, 6);
+    const hbWave = Math.sin(frame * 0.25 + f.index) * 8;
+    this.drawJointLimb(headX - 14, headY - 4, headX - 26, headY + 2 + hbWave * 0.5, headX - 40, headY + 6 + hbWave, 5, f.accent, '#0f172a');
 
-    // 6. Arms & Dynamic Attack Limbs + Slash Arcs
-    let leadHandX = 26;
-    let leadHandY = shoulderY + 16 + breathe;
-    let rearHandX = -14;
-    let rearHandY = shoulderY + 18 - breathe;
+    let leadFistX = shoulderX + 28;
+    let leadFistY = shoulderY + 12 + breathe;
+    let rearFistX = shoulderX - 10;
+    let rearFistY = shoulderY + 16 - breathe;
 
-    if (f.state === 'ATTACK' && f.currentMove) {
-      const m = f.currentMove;
-      const isActive = f.stateFrame >= m.startup && f.stateFrame < m.startup + m.active;
-      const hb = m.hitboxes && m.hitboxes;
-
-      if (hb) {
-        const targetX = toPixels(hb.offsetX + hb.width * 0.85);
-        const targetY = toPixels(hb.offsetY + hb.height * 0.5);
-
-        if (m.id.includes('K') || m.id.startsWith('DP')) {
-          // Extended Kick / Uppercut Limb
-          this.drawLimb(10, hipY, targetX, targetY, 16, giShade, '#0f172a');
-        } else {
-          leadHandX = targetX;
-          leadHandY = targetY;
-        }
-
-        // Crisp Glowing Motion Arc / Energy Wave during Active Frames
-        if (isActive) {
-          ctx.save();
-          if (m.id === 'SUPER_ART') {
-            const beam = ctx.createLinearGradient(25, 0, 330, 0);
-            beam.addColorStop(0, '#ffffff');
-            beam.addColorStop(0.3, isKamil ? '#38bdf8' : '#facc15');
-            beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
-            ctx.fillStyle = beam;
-            ctx.beginPath();
-            ctx.ellipse(175, -95, 155, 42, 0, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.strokeStyle = isKamil ? 'rgba(56, 189, 248, 0.85)' : 'rgba(250, 204, 21, 0.85)';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.arc(targetX - 15, targetY, 26, -Math.PI * 0.45, Math.PI * 0.45);
-            ctx.stroke();
-          }
-          ctx.restore();
-        }
+    if (!isKick && strikeAmt !== 0) {
+      if (strikeAmt < 0) {
+        leadFistX = shoulderX + 10;
+        leadFistY = shoulderY + 18;
+      } else {
+        const reachX = isUppercut ? shoulderX + 36 : shoulderX + 86;
+        const reachY = isUppercut ? shoulderY - 48 : (crouch ? shoulderY + 14 : shoulderY + 4);
+        leadFistX = shoulderX + 28 + (reachX - (shoulderX + 28)) * strikeAmt;
+        leadFistY = shoulderY + 12 + (reachY - (shoulderY + 12)) * strikeAmt;
+        rearFistX = shoulderX - 18;
       }
     }
 
-    // Draw Rear & Lead Arms + Fighting Gloves
-    this.drawLimb(-14, shoulderY + 4, rearHandX, rearHandY, 11, skinColor, '#0f172a');
-    this.drawGlove(rearHandX, rearHandY, f.accent);
+    this.drawJointLimb(shoulderX - 12, shoulderY + 4, rearFistX - 8, rearFistY + 12, rearFistX, rearFistY, 10, skinCol, '#0f172a');
+    this.drawGlove(rearFistX, rearFistY, f.accent);
 
-    this.drawLimb(16, shoulderY + 4, leadHandX, leadHandY, 12, skinColor, '#0f172a');
-    this.drawGlove(leadHandX, leadHandY, f.accent);
+    const elbowX = (shoulderX + 12 + leadFistX) * 0.5 - 4;
+    const elbowY = Math.max(shoulderY + 16, (shoulderY + leadFistY) * 0.5 + 10);
+    this.drawJointLimb(shoulderX + 12, shoulderY + 4, elbowX, elbowY, leadFistX, leadFistY, 11, skinCol, '#0f172a');
+    this.drawGlove(leadFistX, leadFistY, f.accent);
 
-    // Block Guard Shield
+    if (isActive && f.currentMove) {
+      ctx.save();
+      if (f.currentMove.id === 'SUPER_ART') {
+        const beam = ctx.createLinearGradient(25, 0, 330, 0);
+        beam.addColorStop(0, '#ffffff');
+        beam.addColorStop(0.3, isKamil ? '#38bdf8' : '#facc15');
+        beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.ellipse(175, -95, 155, 42, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const tipX = isKick ? frontAnkleX : leadFistX;
+        const tipY = isKick ? frontAnkleY : leadFistY;
+        ctx.strokeStyle = isKamil ? 'rgba(56, 189, 248, 0.9)' : 'rgba(250, 204, 21, 0.9)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(tipX - 16, tipY, 24, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (f.state === 'BLOCKSTUN') {
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(14, shoulderY + 15, 48, -Math.PI * 0.4, Math.PI * 0.4);
+      ctx.arc(shoulderX + 14, shoulderY + 15, 48, -Math.PI * 0.4, Math.PI * 0.4);
       ctx.stroke();
     }
 
     ctx.restore();
   }
 
-  drawLimb(x1, y1, x2, y2, thickness, fill, stroke) {
+  drawJointLimb(x1, y1, mx, my, x2, y2, thickness, fill, stroke) {
     const { ctx } = this;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = stroke;
     ctx.lineWidth = thickness + 4;
-    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x1, y1);
+    ctx.lineTo(mx, my);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
@@ -345,6 +360,7 @@ class Renderer {
     ctx.lineWidth = thickness;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
+    ctx.lineTo(mx, my);
     ctx.lineTo(x2, y2);
     ctx.stroke();
   }
@@ -366,7 +382,6 @@ class Renderer {
       const py = floorY + toPixels(p.y);
       ctx.save();
 
-      // Comet energy tail
       const tail = ctx.createLinearGradient(px, py, px - p.facing * 75, py);
       tail.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
       tail.addColorStop(1, 'rgba(56, 189, 248, 0)');
@@ -378,7 +393,6 @@ class Renderer {
       ctx.closePath();
       ctx.fill();
 
-      // Outer plasma halo + white hot core
       const glow = ctx.createRadialGradient(px, py, 4, px, py, 28);
       glow.addColorStop(0, '#ffffff');
       glow.addColorStop(0.45, '#38bdf8');
@@ -401,14 +415,12 @@ class Renderer {
       ctx.save();
       ctx.translate(sx, sy);
 
-      // Shockwave ring
       ctx.strokeStyle = sp.isBlock ? '#38bdf8' : '#facc15';
       ctx.lineWidth = Math.max(1, 4 - age * 0.3);
       ctx.beginPath();
       ctx.arc(0, 0, 10 + age * 4.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Starburst impact rays
       for (let i = 0; i < 6; i++) {
         const ang = (i * Math.PI) / 3 + age * 0.1;
         ctx.beginPath();
@@ -426,11 +438,9 @@ class Renderer {
     const barW = Math.min(390, w * 0.37);
     const barH = 24;
 
-    // Arcade Slanted Health Meters
     this.drawSlantedBar(32, 26, barW, barH, p1.hp / p1.maxHp, '#22c55e', false, 14);
     this.drawSlantedBar(w - 32 - barW, 26, barW, barH, p2.hp / p2.maxHp, '#22c55e', true, 14);
 
-    // Center "MISTRZ" Crest Badge
     ctx.fillStyle = '#0f172a';
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2;
@@ -443,7 +453,6 @@ class Renderer {
     ctx.textAlign = 'center';
     ctx.fillText('MISTRZ', w / 2, 42);
 
-    // Fighter Nameplates
     ctx.fillStyle = '#f8fafc';
     ctx.font = 'bold 18px monospace';
     ctx.textAlign = 'left';
@@ -451,7 +460,6 @@ class Renderer {
     ctx.textAlign = 'right';
     ctx.fillText(p2.name, w - 36, 72);
 
-    // Super Gauges
     const superW = Math.min(290, w * 0.29);
     this.drawSlantedBar(32, h - 42, superW, 16, p1.superMeter / 1000, '#38bdf8', false, 10);
     this.drawSlantedBar(w - 32 - superW, h - 42, superW, 16, p2.superMeter / 1000, '#38bdf8', true, 10);
@@ -465,7 +473,6 @@ class Renderer {
     ctx.textAlign = 'right';
     ctx.fillText(p2.superMeter >= 1000 ? '★ SUPER MAX (↓↘→↓↘→+P)' : `SUPER ${Math.floor(p2.superMeter / 10)}%`, w - 36, h - 48);
 
-    // Combo Counters
     if (p2.comboCount > 1) {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#facc15';
@@ -479,7 +486,6 @@ class Renderer {
       ctx.fillText(`${p1.comboCount} HITS! (${p1.comboDamage} DMG)`, w - 36, 125);
     }
 
-    // Round Over Banner
     if (state.roundOver) {
       ctx.fillStyle = 'rgba(5, 8, 22, 0.84)';
       ctx.fillRect(0, h / 2 - 54, w, 108);
