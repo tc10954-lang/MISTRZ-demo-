@@ -423,6 +423,15 @@ function drawSettingsScreen(ctx, w, h) {
     ctx.fillText(sel ? `◀  ${r.val}  ▶` : r.val, bx + bw - 22, by + 33);
   });
 
+  // Rename Player 1 to "MISTRZ" on the HUD and Victory Banner
+const _origResetName = GameEngine.prototype.reset;
+GameEngine.prototype.reset = function () {
+  _origResetName.call(this);
+  this.state.fighters[0].name = 'MISTRZ';
+};
+engine.state.fighters[0].name = 'MISTRZ';
+
+
   ctx.textAlign = 'center';
   ctx.font = '12px monospace';
   ctx.fillStyle = '#94a3b8';
