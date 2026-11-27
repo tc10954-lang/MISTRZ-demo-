@@ -437,3 +437,99 @@ engine.state.fighters[0].name = 'MISTRZ';
   ctx.fillStyle = '#94a3b8';
   ctx.fillText('[W / S] NAVIGATE  •  [A / D / ENTER] CHANGE SETTING  •  [ESC] BACK TO MENU', w / 2, h - 24);
 }
+
+// Night-Dojo Pause Overlay (PLAY / RESTART / RETURN TO MENU)
+let pauseIndex = 0;
+
+window.addEventListener('keydown', (e) => {
+  if (menuState.screen !== 'PLAYING') return;
+
+  // Esc toggles Pause menu cleanly during gameplay
+  if (e.code === 'Escape') {
+    e.stopImmediatePropagation();
+    paused = !paused;
+    pauseIndex = 0;
+    return;
+  }
+
+  if (e.code === 'KeyP') {
+    pauseIndex = 0;
+    return;
+  }
+
+  if (!paused) return;
+
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+    pauseIndex = (pauseIndex + 2) % 3;
+  } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+    pauseIndex = (pauseIndex + 1) % 3;
+  } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyU') {
+    e.preventDefault();
+    if (pauseIndex === 0) {
+      paused = false; // PLAY
+    } else if (pauseIndex === 1) {
+      engine.reset(); // RESTART
+      paused = false;
+    } else {
+      paused = false; // RETURN TO MENU
+      menuState.screen = 'TITLE';
+    }
+  }
+}, true);
+
+// Draw Pause Overlay on top of the frozen match
+const _origRenderPause = Renderer.prototype.render;
+Renderer.prototype.render = function (engine) {
+  _origRenderPause.call(this, engine);
+  if (menuState.screen !== 'PLAYING' || !paused) return;
+
+  const { ctx } = this;
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(5, 8, 22, 0.78)';
+  ctx.fillRect(0, 0, w, h);
+
+  // Center Dojo Panel
+  const pw = 380;
+  const ph = 290;
+  const px = w / 2 - pw / 2;
+  const py = h / 2 - ph / 2;
+
+  ctx.fillStyle = '#0f172a';
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = '900 30px system-ui, sans-serif';
+  ctx.fillStyle = '#facc15';
+  ctx.fillText('MATCH PAUSED', w / 2, py + 48);
+
+  const options = Array.of('PLAY', 'RESTART', 'RETURN TO MENU');
+  options.forEach((label, idx) => {
+    const sel = pauseIndex === idx;
+    const bw = 300;
+    const bh = 48;
+    const bx = w / 2 - bw / 2;
+    const by = py + 76 + idx * 62;
+
+    ctx.fillStyle = sel ? '#dc2626' : '#1e293b';
+    ctx.strokeStyle = sel ? '#facc15' : '#475569';
+    ctx.lineWidth = sel ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = 'bold 17px system-ui, sans-serif';
+    ctx.fillStyle = sel ? '#ffffff' : '#cbd5e1';
+    ctx.fillText(sel ? `▶  ${label}  ◀` : label, w / 2, by + 30);
+  });
+
+  ctx.restore();
+};
