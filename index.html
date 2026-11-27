@@ -3,43 +3,74 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MISTRZ</title>
+  <title>MISTRZ — Arcade Fighter</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #020617;
-      color: #e2e8f0;
-      font-family: monospace;
+      background: #050811;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 100vh;
+      height: 100vh;
+      overflow: hidden;
       gap: 10px;
+      padding: 8px;
     }
     canvas {
       border: 2px solid #334155;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      border-radius: 8px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
       background: #0f172a;
-      max-width: 96vw;
+      max-width: 98vw;
+      max-height: 78vh;
+      width: auto;
+      height: auto;
     }
-    .controls {
+    .hud-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      padding: 8px 16px;
+      border-radius: 8px;
       font-size: 13px;
-      color: #94a3b8;
-      text-align: center;
-      line-height: 1.6;
+      color: #cbd5e1;
     }
-    strong { color: #facc15; }
+    .group { display: flex; align-items: center; gap: 6px; }
+    kbd {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #facc15;
+    }
+    .divider { width: 1px; background: #334155; height: 18px; }
   </style>
 </head>
 <body>
   <canvas id="game" width="1024" height="576"></canvas>
-  <div class="controls">
-    <strong>P1:</strong> WASD Move | U=LP, I=HP, J=LK, K=HK |
-    <strong>Specials:</strong> ↓↘→+P (Blast), →↓↘+P (Uppercut), ↓↙←+K (Spin Kick), ↓↘→↓↘→+P (SUPER)<br/>
-    <strong>Chromebook Keys:</strong> [H] Hitboxes | [G] Step 1 Frame | [P] Pause | [T] P2 AI/Human (Arrows + N/M/,/.) | [R] Reset
+  <div class="hud-controls">
+    <div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move &amp; Jump</div>
+    <div class="divider"></div>
+    <div class="group"><kbd>SPACE</kbd> Block (<kbd>S</kbd>+Block = Low)</div>
+    <div class="divider"></div>
+    <div class="group"><kbd>U</kbd> LP &nbsp;<kbd>I</kbd> HP &nbsp;<kbd>J</kbd> LK &nbsp;<kbd>K</kbd> HK</div>
+    <div class="divider"></div>
+    <div class="group"><kbd>O</kbd> Special (<kbd>W</kbd>/<kbd>S</kbd>+<kbd>O</kbd>) &nbsp;<kbd>L</kbd> Super</div>
+    <div class="divider"></div>
+    <div class="group"><kbd>R</kbd> Rematch &nbsp;<kbd>T</kbd> 2P &nbsp;<kbd>H</kbd> Hitboxes</div>
   </div>
   <script src="renderer.js"></script>
   <script src="game.js"></script>
+  <script src="controls.js"></script>
 </body>
 </html>
