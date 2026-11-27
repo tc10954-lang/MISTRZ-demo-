@@ -875,3 +875,107 @@ Renderer.prototype.drawFighter = function (f, frame, camX, floorY) {
 
   ctx.restore();
 };
+// 9. Kowal Boss AI & Heavyweight Hyper-Armor
+let kowalArmorUsedThisMove = false;
+
+// Give Kowal 1-hit Hyper-Armor during his heavy blacksmith wind-up frames!
+const _origApplyHitKowal = GameEngine.prototype.applyHit;
+GameEngine.prototype.applyHit = function (atk, def, hb, sx, sy) {
+  if (
+    def.name === 'KOWAL' &&
+    def.state === 'ATTACK' &&
+    def.currentMove &&
+    (def.currentMove.id === 'QCF_HP' || def.currentMove.id === 'QCB_HK') &&
+    def.stateFrame < def.currentMove.startup &&
+    !kowalArmorUsedThisMove
+  ) {
+    kowalArmorUsedThisMove = true;
+    def.hp = Math.max(1, def.hp - Math.round(hb.damage * 0.45));
+    atk.hitstopRemaining = 6;
+    def.hitstopRemaining = 4;
+    this.state.hitSparks.push({ x: sx, y: sy, frame: this.state.frame, isBlock: true });
+    return; // Kowal powers right through your light poke!
+  }
+  _origApplyHitKowal.call(this, atk, def, hb, sx, sy);
+};
+
+// Override AI specifically when fighting KOWAL
+const _origGetAIInputKowal = getAIInput;
+getAIInput = function () {
+  if (activeEnemyId !== 'KOWAL') {
+    return _origGetAIInputKowal();
+  }
+
+  const p1 = engine.state.fighters.at(0);
+  const p2 = engine.state.fighters.at(1);
+  if (p2.state !== 'ATTACK') kowalArmorUsedThisMove = false;
+
+  const dist = Math.abs(p1.x - p2.x);
+  const back = p2.facing === 1 ? BTN.LEFT : BTN.RIGHT;
+  const fwd = p2.facing === 1 ? BTN.RIGHT : BTN.LEFT;
+
+  // 1. Guaranteed Boss Combo Cancels on Hit!
+  if (p2.state === 'ATTACK' && p2.hasHit) {
+    if (p2.superMeter >= 1000) return BTN.SUPER; // Instant 340 DMG Super cancel!
+    if (dist < 145000) return BTN.UP | BTN.SPECIAL; // Cancel into Młot Rising Anvil
+    return BTN.SPECIAL; // Cancel into Żelazo Shoulder Charge
+  }
+
+  if (aiRecoveryCooldown > 0) {
+    aiRecoveryCooldown--;
+    return 0;
+  }
+
+  // 2. Iron Wall Defense (Blocks ~85% of attacks & reads Lows vs Overheads)
+  if (p1.state === 'ATTACK' && p1.currentMove) {
+    if (aiLastSeenMoveFrame !== p1.stateFrame && p1.stateFrame === 1) {
+      aiLastSeenMoveFrame = p1.stateFrame;
+      aiBlockDecision = Math.random() < 0.85;
+      const isLow = p1.currentMove.id === 'CR_LK' || p1.currentMove.id === 'CR_HK';
+      aiGuessLow = Math.random() < 0.85 ? isLow : !isLow;
+    }
+    // Punish slow whiffed/blocked heavy moves immediately!
+    if (p1.stateFrame > p1.currentMove.startup + p1.currentMove.active + 4 && dist < 175000) {
+      aiRecoveryCooldown = 12;
+      return p2.superMeter >= 1000 ? BTN.SUPER : BTN.SPECIAL;
+    }
+    if (aiBlockDecision && p1.stateFrame >= 3 && dist < 195000) {
+      return back | (aiGuessLow ? BTN.DOWN : 0);
+    }
+    return 0;
+  } else {
+    aiLastSeenMoveFrame = -1;
+  }
+
+  // 3. Instant Anti-Air Anvil Uppercut if you jump in
+  if (p1.y < -40000 && dist < 160000 && p2.state === 'IDLE') {
+    aiRecoveryCooldown = 18;
+    return BTN.UP | BTN.SPECIAL;
+  }
+
+  // 4. Relentless Juggernaut Offense
+  const cycle = engine.state.frame % 44;
+
+  // Long range: throw Ember Waves or bull-rush with Shoulder Charge
+  if (dist > 220000) {
+    if (cycle === 12) {
+      aiRecoveryCooldown = 18;
+      return Math.random() < 0.55 ? BTN.SPECIAL : BTN.LP; // Shoulder Charge or Ember Wave
+    }
+    return fwd;
+  }
+
+  // Close-mid range: brutal Overhead Earthbreaker vs Low Sweep vs Heavy Cross mixups
+  if (dist < 165000 && cycle === 10) {
+    aiRecoveryCooldown = 14;
+    if (p2.superMeter >= 1000 && dist < 210000) return BTN.SUPER;
+    const roll = Math.random();
+    if (roll < 0.35) return BTN.DOWN | BTN.SPECIAL; // Kowadło Earthbreaker (Overhead slam!)
+    if (roll < 0.65) return BTN.DOWN | BTN.HK;      // Heavy Low Sweep
+    if (roll < 0.85) return BTN.HP;                  // Crushing Straight Cross
+    return BTN.SPECIAL;                              // Armored Shoulder Charge
+  }
+
+  return fwd; // Always press forward like a wall of iron
+};
+
