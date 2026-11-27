@@ -87,3 +87,53 @@ getP2Input = function () {
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') e.preventDefault();
 });
+// 5. Fair, Human-Like Sparring AI (No Frame-1 Input Reading!)
+let aiBlockDecision = false;
+let aiGuessLow = false;
+let aiLastSeenMoveFrame = -1;
+let aiRecoveryCooldown = 0;
+
+getAIInput = function () {
+  const [p1, p2] = engine.state.fighters;
+  const dist = Math.abs(p1.x - p2.x);
+  const back = p2.facing === 1 ? BTN.LEFT : BTN.RIGHT;
+  const fwd = p2.facing === 1 ? BTN.RIGHT : BTN.LEFT;
+
+  if (aiRecoveryCooldown > 0) {
+    aiRecoveryCooldown--;
+    return 0; // Leaves a fair opening after attacking
+  }
+
+  // Decide ONCE per P1 attack whether the bot reacts in time and whether it guesses High or Low
+  if (p1.state === 'ATTACK' && p1.currentMove) {
+    if (aiLastSeenMoveFrame !== p1.stateFrame && p1.stateFrame === 1) {
+      aiLastSeenMoveFrame = p1.stateFrame;
+      aiBlockDecision = Math.random() < 0.45; // 45% block chance instead of 100%
+      aiGuessLow = Math.random() < 0.5;       // 50/50 guess between standing and crouching guard
+    }
+    // Slight 5-frame human reaction delay before raising guard
+    if (aiBlockDecision && p1.stateFrame >= 5 && dist < 175000) {
+      return back | (aiGuessLow ? BTN.DOWN : 0);
+    }
+    return 0;
+  } else {
+    aiLastSeenMoveFrame = -1;
+  }
+
+  // Fair spacing & telegraphed offense with cooldowns
+  const cycle = engine.state.frame % 150;
+  if (dist > 250000 && cycle < 50) return fwd;
+  if (dist > 160000 && cycle === 70) {
+    aiRecoveryCooldown = 32;
+    return BTN.SPECIAL; // Occasional fireball/rush
+  }
+  if (dist < 115000 && cycle === 40) {
+    aiRecoveryCooldown = 24;
+    return BTN.DOWN | BTN.LK;
+  }
+  if (dist < 135000 && cycle === 110) {
+    aiRecoveryCooldown = 28;
+    return BTN.LP;
+  }
+  return 0;
+};
