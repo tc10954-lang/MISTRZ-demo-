@@ -118,32 +118,53 @@ getAIInput = function () {
   return _origGetAIBal();
 };
 
-// Draw Chi Stamina Bars & "STALE / EXHAUSTED" Warnings on HUD
+// Draw Chi Stamina Bars & "STALE / EXHAUSTED" Warnings right above the bottom Super Meters
 const _origDrawHUDBal = Renderer.prototype.drawHUD;
 Renderer.prototype.drawHUD = function (state, w, h) {
   _origDrawHUDBal.call(this, state, w, h);
   const { ctx } = this;
   const p1 = state.fighters.at(0);
   const p2 = state.fighters.at(1);
-  const barW = Math.min(260, w * 0.25);
+  const barW = Math.min(290, w * 0.29);
 
-  // P1 & P2 Chi Stamina Meters right under Health Bars
+  // Place Chi Stamina Meters cleanly at the bottom right above the Super Bars (h - 70)
   const p1Color = p1.exhaustedTimer > 0 ? '#ef4444' : '#facc15';
   const p2Color = p2.exhaustedTimer > 0 ? '#ef4444' : '#facc15';
-  this.drawSlantedBar(36, 54, barW, 8, p1.chi / p1.maxChi, p1Color, false, 6);
-  this.drawSlantedBar(w - 36 - barW, 54, barW, 8, p2.chi / p2.maxChi, p2Color, true, 6);
+  this.drawSlantedBar(32, h - 70, barW, 8, p1.chi / p1.maxChi, p1Color, false, 8);
+  this.drawSlantedBar(w - 32 - barW, h - 70, barW, 8, p2.chi / p2.maxChi, p2Color, true, 8);
 
-  // Move Nameplates pushed slightly lower to fit Chi bar cleanly
+ // Draw Chi Stamina Bars & "STALE / EXHAUSTED" Warnings right above the bottom Super Meters
+const _origDrawHUDBal = Renderer.prototype.drawHUD;
+Renderer.prototype.drawHUD = function (state, w, h) {
+  _origDrawHUDBal.call(this, state, w, h);
+  const { ctx } = this;
+  const p1 = state.fighters.at(0);
+  const p2 = state.fighters.at(1);
+  const barW = Math.min(290, w * 0.29);
+
+  // Place Chi Stamina Meters cleanly at the bottom right above the Super Bars (h - 70)
+  const p1Color = p1.exhaustedTimer > 0 ? '#ef4444' : '#facc15';
+  const p2Color = p2.exhaustedTimer > 0 ? '#ef4444' : '#facc15';
+  this.drawSlantedBar(32, h - 70, barW, 8, p1.chi / p1.maxChi, p1Color, false, 8);
+  this.drawSlantedBar(w - 32 - barW, h - 70, barW, 8, p2.chi / p2.maxChi, p2Color, true, 8);
+
+  // Chi Label + Stale / Exhausted Callouts cleanly above the Chi bar
   ctx.save();
   ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'left';
   if (p1.exhaustedTimer > 0) {
     ctx.fillStyle = '#f87171';
-    ctx.textAlign = 'left';
-    ctx.fillText('EXHAUSTED! (MIX LIGHTS & BLOCK)', 36, 108);
+    ctx.fillText('CHI EXHAUSTED! (MIX LIGHTS & BLOCK)', 36, h - 76);
   } else if (p1.repeatCount >= 2) {
     ctx.fillStyle = '#fb923c';
-    ctx.textAlign = 'left';
-    ctx.fillText(`STALE MOVE (${p1.lastMoveId}) — DAMAGE REDUCED!`, 36, 108);
+    ctx.fillText(`STALE MOVE (${p1.lastMoveId}) — REDUCED DMG`, 36, h - 76);
+  } else {
+    ctx.fillStyle = '#facc15';
+    ctx.fillText(`CHI ${Math.round(p1.chi)}%`, 36, h - 76);
   }
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = p2.exhaustedTimer > 0 ? '#f87171' : '#facc15';
+  ctx.fillText(p2.exhaustedTimer > 0 ? 'CHI EXHAUSTED!' : `CHI ${Math.round(p2.chi)}%`, w - 36, h - 76);
   ctx.restore();
 };
