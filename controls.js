@@ -174,3 +174,20 @@ getAIInput = function () {
   // Slight micro-spacing shimmy
   return cycle < pace * 0.4 ? fwd : back;
 };
+// 6. Live AI Difficulty & Mode Badge on the Top-Right HUD
+const _origDrawHUD = Renderer.prototype.drawHUD;
+Renderer.prototype.drawHUD = function (state, w, h) {
+  _origDrawHUD.call(this, state, w, h);
+  const { ctx } = this;
+  const labels = Array.of('', 'AI: EASY [1]', 'AI: MEDIUM [2]', 'AI: HARD [3]');
+  const colors = Array.of('', '#4ade80', '#facc15', '#f87171');
+  const text = aiEnabled ? labels[aiDifficulty] : '2P HUMAN [T]';
+  const color = aiEnabled ? colors[aiDifficulty] : '#38bdf8';
+
+  ctx.save();
+  ctx.font = 'bold 13px monospace';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = color;
+  ctx.fillText(text, w - 36, 92);
+  ctx.restore();
+};
