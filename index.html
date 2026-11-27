@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MISTRZ — 60 FPS Arcade Fighter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #020617;
+      color: #e2e8f0;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 12px;
+    }
+    canvas {
+      border: 2px solid #334155;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      background: #0f172a;
+      max-width: 96vw;
+    }
+    .controls {
+      font-size: 13px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.6;
+    }
+    strong { color: #facc15; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="1024" height="576"></canvas>
+  <div class="controls">
+    <strong>P1:</strong> WASD Move | U=LP, I=HP, J=LK, K=HK |
+    <strong>Specials:</strong> ↓↘→+P (Blast), →↓↘+P (Uppercut), ↓↙←+K (Spin Kick), ↓↘→↓↘→+P (SUPER)<br/>
+    <strong>Tools:</strong> [F1] Hitboxes & Frame Data | [F2] Step 1 Frame | [F3] Pause | [T] Toggle P2 AI/Human (Arrows + N/M/,/.) | [R] Reset
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
