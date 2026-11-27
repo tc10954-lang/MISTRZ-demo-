@@ -418,6 +418,168 @@ function createFighter(index, charId, startX, facing) {
       : { walkFwd: toFixed(5.2), walkBack: toFixed(4.1), jumpY: toFixed(-17.2), jumpX: toFixed(6.2), grav: toFixed(0.92) },
   };
 }
+class GameEngine {
+  constructor(p1Char = 'KAMIL', p2Char = 'ZOFIA') {
+    this.p1Char = p1Char;
+    this.p2Char = p2Char;
+    this.reset();
+  }
+
+  reset() {
+    this.buffers = [new InputBuffer(), new InputBuffer()];
+    this.state = {
+      frame: 0,
+      stageWidth: toFixed(560),
+      fighters: [
+        createFighter(0, this.p1Char, toFixed(-180), 1),
+        createFighter(1, this.p2Char, toFixed(180), -1),
+      ],
+      projectiles: [],
+      hitSparks: [],
+      screenShake: 0,
+      roundOver: false,
+      winnerText: '',
+    };
+  }
+
+  tick(p1Btns, p2Btns) {
+    const s = this.state;
+    s.frame++;
+    if (s.screenShake > 0) s.screenShake--;
+    s.hitSparks = s.hitSparks.filter((sp) => s.frame - sp.frame < 12);
+
+    const inputs = [p1Btns, p2Btns];
+    for (let i = 0; i < 2; i++) {
+      this.buffers[i].push(s.frame, inputs[i], s.fighters[i].facing);
+    }
+
+    if (!s.roundOver) {
+      for (let i = 0; i < 2; i++) {
+        this.updateFighter(s.fighters[i], this.buffers[i]);
+      }
+      this.resolvePushboxes();
+      this.updateFacing();
+      this.updateProjectiles();
+      this.resolveCombatHits();
+    }
+  }
+
+  updateFighter(f, buf) {
+    if (f.hitstopRemaining > 0) {
+      f.hitstopRemaining--;
+      return;
+    }
+
+    f.stateFrame++;
+    const input = buf.getLatest(this.state.frame);
+
+    if (f.y < 0 || f.vy !== 0) {
+      f.x += f.vx;
+      f.y += f.vy;
+      f.vy += f.stats.grav;
+
+      if (f.y >= 0) {
+        f.y = 0;
+        f.vy = 0;
+        f.vx = 0;
+        if (f.state === 'AIRBORNE' || (f.state === 'ATTACK' && f.currentMove && f.currentMove.airborne)) {
+          f.state = 'IDLE';
+          f.stateFrame = 0;
+          f.currentMove = null;
+        }
+      }
+    } else if (f.vx !== 0) {
+      f.x += f.vx;
+      f.vx = fixedMul(f.vx, 820);
+      if (Math.abs(f.vx) < 100) f.vx = 0;
+    }
+
+    f.x = clamp(f.x, -this.state.stageWidth, this.state.stageWidth);
+
+    if (f.state === 'HITSTUN' || f.state === 'BLOCKSTUN') {
+      f.stunRemaining--;
+      if (f.stunRemaining <= 0 && f.y === 0) {
+        f.state = 'IDLE';
+        f.stateFrame = 0;
+        f.comboCount = 0;
+        f.comboDamage = 0;
+      }
+      return;
+    }
+
+    if (f.state === 'KNOCKDOWN') {
+      if (f.y === 0) {
+        f.stunRemaining--;
+        if (f.stunRemaining <= 0) {
+          f.state = 'WAKEUP';
+          f.stateFrame = 0;
+        }
+      }
+      return;
+    }
+
+    if (f.state === 'WAKEUP') {
+      if (f.stateFrame >= 8) {
+        f.state = 'IDLE';
+        f.stateFrame = 0;
+      }
+      return;
+    }
+
+    if (f.state === 'ATTACK' && f.currentMove) {
+      const m = f.currentMove;
+      const canCancel =
+        f.hasHit &&
+        m.cancelWindow &&
+        f.stateFrame >= m.cancelWindow &&
+        f.stateFrame <= m.cancelWindow;
+
+      if (canCancel) {
+        const nextId = buf.resolveCommand(this.state.frame, f.y < 0, f.superMeter);
+        if (nextId && (nextId.startsWith('QCF') || nextId.startsWith('DP') || nextId.startsWith('QCB') || nextId === 'SUPER_ART')) {
+          buf.flush(this.state.frame);
+          this.startMove(f, f.moves[nextId]);
+          return;
+        }
+      }
+
+      if (f.stateFrame >= m.totalFrames) {
+        f.state = f.y < 0 ? 'AIRBORNE' : 'IDLE';
+        f.stateFrame = 0;
+        f.currentMove = null;
+      }
+      return;
+    }
+
+    const moveId = buf.resolveCommand(this.state.frame, f.y < 0, f.superMeter);
+    if (moveId && f.moves[moveId]) {
+      buf.flush(this.state.frame);
+      this.startMove(f, f.moves[moveId]);
+      return;
+    }
+
+    if (f.y === 0) {
+      if (input.dir === 7 || input.dir === 8 || input.dir === 9) {
+        f.state = 'AIRBORNE';
+        f.stateFrame = 0;
+        f.vy = f.stats.jumpY;
+        const sign = input.dir === 9 ? 1 : input.dir === 7 ? -1 : 0;
+        f.vx = sign * f.facing * f.stats.jumpX;
+      } else if (input.dir === 1 || input.dir === 2 || input.dir === 3) {
+        f.state = 'CROUCH';
+      } else if (input.dir === 6) {
+        f.state = 'WALK_FORWARD';
+        f.x += f.facing * f.stats.walkFwd;
+      } else if (input.dir === 4) {
+        f.state = 'WALK_BACK';
+        f.x -= f.facing * f.stats.walkBack;
+      } else {
+        f.state = 'IDLE';
+      }
+      f.x = clamp(f.x, -this.state.stageWidth, this.state.stageWidth);
+    }
+  }
+
   startMove(f, move) {
     if (move.superCost) {
       if (f.superMeter < move.superCost) return;
