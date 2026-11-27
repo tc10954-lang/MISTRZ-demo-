@@ -655,6 +655,115 @@ class GameEngine {
       }
     }
   }
+    checkAttack(atk, def) {
+    if (atk.state !== 'ATTACK' || !atk.currentMove || atk.hasHit) return;
+    const m = atk.currentMove;
+    if (m.hitboxes && m.hitboxes && m.hitboxes.projectile) return;
+
+    const end = m.startup + m.active - 1;
+    if (atk.stateFrame < m.startup || atk.stateFrame > end) return;
+
+    const hurts = this.getHurtboxes(def);
+    if (hurts.length === 0) return;
+
+    for (const hb of m.hitboxes) {
+      const wHit = this.toWorldBox(atk.x, atk.y, atk.facing, hb);
+      if (hurts.some((h) => this.overlap(wHit, h))) {
+        atk.hasHit = true;
+        this.applyHit(atk, def, hb, (wHit.left + wHit.right) / 2, (wHit.top + wHit.bottom) / 2);
+        break;
+      }
+    }
+  }
+
+  applyHit(atk, def, hb, sx, sy) {
+    const defIn = this.buffers[def.index].getLatest(this.state.frame);
+    const holdBack = defIn.dir === 4 || defIn.dir === 1;
+    const crouch = defIn.dir === 1 || defIn.dir === 2 || defIn.dir === 3;
+    const canBlock = def.y === 0 && (def.state === 'IDLE' || def.state === 'WALK_BACK' || def.state === 'CROUCH' || def.state === 'BLOCKSTUN');
+
+    let blocked = false;
+    if (canBlock && holdBack) {
+      if (hb.heightType === 'LOW' && crouch) blocked = true;
+      else if (hb.heightType === 'OVERHEAD' && !crouch) blocked = true;
+      else if (hb.heightType === 'MID' || hb.heightType === 'HIGH') blocked = true;
+    }
+
+    atk.hitstopRemaining = hb.hitstop;
+    def.hitstopRemaining = hb.hitstop;
+    atk.superMeter = clamp(atk.superMeter + hb.superGain, 0, 1000);
+    def.superMeter = clamp(def.superMeter + Math.floor(hb.superGain / 2), 0, 1000);
+
+    const dir = atk.facing;
+    if (Math.abs(def.x + dir * hb.pushbackX) >= this.state.stageWidth) {
+      atk.vx = -dir * hb.pushbackX;
+    } else {
+      def.vx = dir * hb.pushbackX;
+    }
+
+    if (blocked) {
+      def.hp = Math.max(1, def.hp - hb.chip);
+      def.state = 'BLOCKSTUN';
+      def.stateFrame = 0;
+      def.stunRemaining = hb.blockstun;
+      this.state.hitSparks.push({ x: sx, y: sy, frame: this.state.frame, isBlock: true });
+    } else {
+      const scale = Math.max(0.3, 1 - def.comboCount * 0.1);
+      const dmg = Math.round(hb.damage * scale);
+      def.hp = Math.max(0, def.hp - dmg);
+      def.comboCount++;
+      def.comboDamage += dmg;
+      def.currentMove = null;
+      this.state.screenShake = Math.min(14, Math.floor(hb.hitstop * 0.8));
+      this.state.hitSparks.push({ x: sx, y: sy, frame: this.state.frame, isBlock: false });
+
+      if (hb.launchY < 0) {
+        def.state = 'KNOCKDOWN';
+        def.vy = hb.launchY;
+        def.stunRemaining = 28;
+      } else {
+        def.state = 'HITSTUN';
+        def.stunRemaining = hb.hitstun;
+      }
+
+      if (def.hp <= 0) {
+        this.state.roundOver = true;
+        this.state.winnerText = `${atk.name} WINS! (Press R to Rematch)`;
+      }
+    }
+  }
+
+  getHurtboxes(f) {
+    if (f.state === 'KNOCKDOWN' || f.state === 'WAKEUP') return [];
+    if (f.state === 'ATTACK' && f.currentMove && f.currentMove.invincible) {
+      const [s, e] = f.currentMove.invincible;
+      if (f.stateFrame >= s && f.stateFrame <= e) return [];
+    }
+    const boxes =
+      f.state === 'ATTACK' && f.currentMove
+        ? f.currentMove.hurtboxes
+        : f.state === 'CROUCH'
+        ? CROUCH_HURT
+        : STAND_HURT;
+    return boxes.map((b) => this.toWorldBox(f.x, f.y, f.facing, b));
+  }
+
+  toWorldBox(rx, ry, facing, box) {
+    const x1 = rx + facing * box.offsetX;
+    const x2 = rx + facing * (box.offsetX + box.width);
+    return {
+      left: Math.min(x1, x2),
+      right: Math.max(x1, x2),
+      top: ry + box.offsetY,
+      bottom: ry + box.offsetY + box.height,
+    };
+  }
+
+  overlap(a, b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }
+}
+
 class Renderer {
   constructor(canvas) {
     this.ctx = canvas.getContext('2d');
