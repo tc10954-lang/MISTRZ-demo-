@@ -397,3 +397,59 @@ Renderer.prototype.render = function (engine) {
     ctx.restore();
   }
 };
+
+// 5. Fix Campaign Screen Top-Right Overlap & Auto-Size Stance Pill Width
+const _origRenderCampaignFix = Renderer.prototype.render;
+Renderer.prototype.render = function (engine) {
+  _origRenderCampaignFix.call(this, engine);
+  if (menuState.screen !== 'CAMPAIGN') return;
+
+  const { ctx } = this;
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  const stance = getActiveStance();
+
+  ctx.save();
+
+  // 1. Cleanly cover the overlapping top-right "[I] REPLAY STORY INTRO" text
+  ctx.fillStyle = '#0c0a18';
+  ctx.fillRect(w - 230, 22, 220, 34);
+
+  // Redraw the clean yellow title so the "T" in OPPONENT isn't clipped
+  ctx.textAlign = 'center';
+  ctx.font = '900 30px system-ui, sans-serif';
+  ctx.fillStyle = '#facc15';
+  ctx.fillText('ROAD TO MISTRZ — CHOOSE YOUR OPPONENT', w / 2, 48);
+
+  // 2. Cover the old fixed-width Stance Pill & bottom prompt line
+  ctx.fillStyle = '#0c0a18';
+  ctx.fillRect(100, h - 82, w - 200, 74);
+
+  // Draw Auto-Sized Stance Selector Pill (never overflows!)
+  ctx.font = 'bold 12px monospace';
+  const stanceLabel = `◀ [Q]  ${stance.name}  [E] ▶   •   ${stance.perk}`;
+  const pw = Math.min(w - 60, ctx.measureText(stanceLabel).width + 40);
+  const ph = 32;
+  const px = w / 2 - pw / 2;
+  const py = h - 78;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+  ctx.strokeStyle = stance.color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = stance.color;
+  ctx.fillText(stanceLabel, w / 2, py + 20);
+
+  // 3. Clean Bottom Controls Bar with [I] Replay Intro included
+  ctx.font = '12px monospace';
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('[WASD / ARROWS] BROWSE  •  [ENTER] FIGHT  •  [I] REPLAY INTRO  •  [ESC] BACK', w / 2, h - 22);
+
+  ctx.restore();
+};
+
