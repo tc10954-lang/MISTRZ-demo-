@@ -20,8 +20,8 @@ const ENEMY_LINES = {
     'Now the student becomes the master.',
     'Who\'s the Mistrz now, you pig?'
   ),
-  loseDominant: Array.of('You vile animal. I wasn\'t warmed up.'),
-  loseNormal: Array.of('HA! It does not matter. I am the new Mistrz, whether I won or not.'),
+  loseDominant: Array.of('You vile animal. Iść do piekła.'),
+  loseNormal: Array.of('I wasn\'t warmed up. Don\'t smile like that.'),
 };
 
 const dialogueState = {
