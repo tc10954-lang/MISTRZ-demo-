@@ -682,4 +682,29 @@ GameEngine.prototype.reset = function () {
     Object.assign(ENEMY_LINES, JASKOLKA_LINES);
   }
 };
+// 11. Override kowal.js fallback whenever JASKÓŁKA (index 2) is selected on Campaign screen
+const _origTickJaskolkaIntercept = GameEngine.prototype.tick;
+GameEngine.prototype.tick = function (p1Btns, p2Btns) {
+  // If kowal.js started 'PLAYING' while JASKÓŁKA was highlighted on the Campaign menu, redirect to Jaskółka's Cutscene!
+  if (
+    menuState.screen === 'PLAYING' &&
+    this.state.frame === 1 &&
+    MENU_CHALLENGERS.at(menuState.enemyIndex) &&
+    MENU_CHALLENGERS.at(menuState.enemyIndex).id === 'JASKOLKA' &&
+    activeEnemyId !== 'JASKOLKA'
+  ) {
+    startJaskolkaCutscene();
+    return;
+  }
+  _origTickJaskolkaIntercept.call(this, p1Btns, p2Btns);
+};
+
+// Also make sure returning to Menu resets enemyIndex cleanly so Quick Sparring still picks Iska
+const _origRenderMenuResetIdx = Renderer.prototype.render;
+Renderer.prototype.render = function (engine) {
+  if (menuState.screen === 'TITLE' && menuState.titleIndex === 2) {
+    menuState.enemyIndex = 0;
+  }
+  _origRenderMenuResetIdx.call(this, engine);
+};
 
