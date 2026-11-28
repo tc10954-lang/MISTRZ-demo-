@@ -129,25 +129,53 @@ function startGauntletWave(waveNum) {
   menuState.screen = 'PLAYING';
 }
 
-// 3. Title Menu Stance Switcher ([Q]/[E]) + Endless Gauntlet Option + Between-Wave Buff Controls
+// 3. Title Menu (4 Real Buttons) + Campaign Stance Switcher ([Q]/[E]) + Between-Wave Shrine Buffs
 window.addEventListener('keydown', (e) => {
-  // Stance Switcher on Title Screen ([Q] or [E] or Left/Right)
+  // Title Screen: 4 Menu Options (0: Campaign, 1: Endless Gauntlet, 2: Settings, 3: Quick Sparring)
   if (menuState.screen === 'TITLE') {
-    if (e.code === 'KeyQ' || e.code === 'ArrowLeft' || e.code === 'KeyA') {
-      activeStanceIndex = (activeStanceIndex + MISTRZ_STANCES.length - 1) % MISTRZ_STANCES.length;
+    if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      menuState.titleIndex = (menuState.titleIndex + 3) % 4;
       if (typeof sfx !== 'undefined') sfx.sfxMenuMove();
-    } else if (e.code === 'KeyE' || e.code === 'ArrowRight' || e.code === 'KeyD') {
-      activeStanceIndex = (activeStanceIndex + 1) % MISTRZ_STANCES.length;
+    } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      menuState.titleIndex = (menuState.titleIndex + 1) % 4;
       if (typeof sfx !== 'undefined') sfx.sfxMenuMove();
-    } else if (e.code === 'KeyG') {
-      // Quick hotkey [G] or 4th menu item starts Endless Gauntlet!
+    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyU') {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (typeof sfx !== 'undefined') sfx.sfxMenuSelect();
-      startGauntletWave(1);
-      return;
-    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyU') {
-      gauntletState.active = false; // Normal mode unless Gauntlet chosen
+
+      if (menuState.titleIndex === 0) {
+        gauntletState.active = false;
+        menuState.screen = 'CAMPAIGN';
+      } else if (menuState.titleIndex === 1) {
+        startGauntletWave(1);
+      } else if (menuState.titleIndex === 2) {
+        gauntletState.active = false;
+        menuState.screen = 'SETTINGS';
+      } else {
+        gauntletState.active = false;
+        activeEnemyId = 'ISKA';
+        engine.reset();
+        menuState.screen = 'PLAYING';
+      }
+    }
+    return;
+  }
+
+  // Campaign Screen: Compact [Q / E] Stance Switcher
+  if (menuState.screen === 'CAMPAIGN') {
+    if (e.code === 'KeyQ') {
+      e.stopImmediatePropagation();
+      activeStanceIndex = (activeStanceIndex + MISTRZ_STANCES.length - 1) % MISTRZ_STANCES.length;
+      if (typeof sfx !== 'undefined') sfx.sfxMenuMove();
+    } else if (e.code === 'KeyE') {
+      e.stopImmediatePropagation();
+      activeStanceIndex = (activeStanceIndex + 1) % MISTRZ_STANCES.length;
+      if (typeof sfx !== 'undefined') sfx.sfxMenuMove();
     }
   }
 
@@ -202,60 +230,95 @@ window.addEventListener('keydown', (e) => {
     }
   }
 }, true);
-// 4. Render Stance Selector Bar on Title Screen + Gauntlet Wave HUD & Shrine Buff Screen
+
+// 4. Clean Title Screen (4 Buttons), Compact Campaign Stance Pill & Shrine Buff Screen
 const _origRenderModes = Renderer.prototype.render;
 Renderer.prototype.render = function (engine) {
+  // Clean 4-button Title Screen layout (no overlapping boxes!)
+  if (menuState.screen === 'TITLE') {
+    const { ctx } = this;
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    const f = engine.state.frame;
+
+    this.drawStage(f, w / 2, h - 75, w, h, 560);
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 8, 22, 0.76)';
+    ctx.fillRect(0, 0, w, h);
+
+    drawMistrzLogo(ctx, w / 2, 112, f);
+
+    const items = Array.of(
+      { label: 'CHOOSE ENEMY  (CAMPAIGN)', sub: 'Prove who truly holds the title of Mistrz' },
+      { label: `ENDLESS GAUNTLET  (BEST: ${gauntletState.bestStreak})`, sub: 'Survive back-to-back waves with Shrine blessings' },
+      { label: 'SETTINGS', sub: 'Difficulty, Rival Dialogue & Hitbox X-Ray' },
+      { label: 'QUICK SPARRING', sub: 'Jump straight into the dojo against Iska' }
+    );
+
+    items.forEach((item, idx) => {
+      const selected = menuState.titleIndex === idx;
+      const bw = 430;
+      const bh = 50;
+      const bx = w / 2 - bw / 2;
+      const by = 258 + idx * 60;
+
+      ctx.fillStyle = selected ? 'rgba(220, 38, 38, 0.92)' : 'rgba(15, 23, 42, 0.86)';
+      ctx.strokeStyle = selected ? '#facc15' : '#334155';
+      ctx.lineWidth = selected ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.fillStyle = selected ? '#ffffff' : '#e2e8f0';
+      ctx.fillText(selected ? `▶  ${item.label}  ◀` : item.label, w / 2, by + 22);
+
+      ctx.font = '11px monospace';
+      ctx.fillStyle = selected ? '#fef08a' : '#94a3b8';
+      ctx.fillText(item.sub, w / 2, by + 40);
+    });
+
+    ctx.textAlign = 'center';
+    ctx.font = '12px monospace';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('USE [W / S] OR ARROWS TO SELECT  •  PRESS [ENTER] OR [SPACE] TO CONFIRM', w / 2, h - 18);
+    ctx.restore();
+    return;
+  }
+
   _origRenderModes.call(this, engine);
   const { ctx } = this;
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
 
-  // A. Title Screen: Stance Selector Banner & Endless Gauntlet Shortcut Card
-  if (menuState.screen === 'TITLE') {
+  // Compact Stance Selector Pill inside the Campaign Screen
+  if (menuState.screen === 'CAMPAIGN') {
     const stance = getActiveStance();
     ctx.save();
-
-    // Compact Martial Arts Stance Pill right above the Title Menu buttons
-    const sw = 540;
-    const sh = 46;
-    const sx = w / 2 - sw / 2;
-    const sy = 236;
+    const pw = 540;
+    const ph = 30;
+    const px = w / 2 - pw / 2;
+    const py = h - 76;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
     ctx.strokeStyle = stance.color;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(sx, sy, sw, sh, 8);
+    ctx.roundRect(px, py, pw, ph, 7);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.font = 'bold 11px monospace';
     ctx.fillStyle = stance.color;
-    ctx.fillText(`◀ [Q / A]   ${stance.name}   [E / D] ▶`, w / 2, sy + 19);
-
-    ctx.font = '11px monospace';
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(stance.perk, w / 2, sy + 37);
-
-    // Endless Gauntlet Banner at the bottom of the Title Screen
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-    ctx.strokeStyle = '#f97316';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(w / 2 - 230, h - 76, 460, 34, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = 'bold 13px monospace';
-    ctx.fillStyle = '#fb923c';
-    ctx.fillText(`🔥 PRESS [G] FOR ENDLESS GAUNTLET  •  BEST STREAK: ${gauntletState.bestStreak} WINS`, w / 2, h - 55);
-
+    ctx.fillText(`◀ [Q] ${stance.name} [E] ▶  •  ${stance.perk}`, w / 2, py + 19);
     ctx.restore();
     return;
   }
 
-  // B. Active Gameplay: Show Active Stance & Endless Gauntlet Wave Counter
+  // Active Gameplay: Show Active Stance & Endless Gauntlet Wave Counter
   if (menuState.screen === 'PLAYING') {
     const stance = getActiveStance();
     ctx.save();
@@ -273,7 +336,7 @@ Renderer.prototype.render = function (engine) {
     ctx.restore();
   }
 
-  // C. Between-Wave Shrine Perk Overlay (Endless Gauntlet Victory)
+  // Between-Wave Shrine Perk Overlay (Endless Gauntlet Victory)
   if (menuState.screen === 'PLAYING' && gauntletState.active && gauntletState.choosingBuff) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 22, 0.9)';
