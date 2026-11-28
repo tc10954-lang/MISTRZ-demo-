@@ -2,7 +2,7 @@
 const ISKA_CUTSCENE = Array.of(
   {
     speaker: 'ISKA',
-    shake: 1.6, // Shaky angry letters
+    shake: 1.6,
     text: 'MISTRZ! I WILL NOT TAKE THIS DISRESPECT ANYMORE!',
   },
   {
@@ -12,7 +12,7 @@ const ISKA_CUTSCENE = Array.of(
   },
   {
     speaker: 'ISKA',
-    shake: 2.8, // Even more shaky, yet crisp & readable!
+    shake: 2.8,
     text: 'I DON\'T CARE ABOUT YOUR FATHER! FIGHT ME, NOW! I CANNOT STAND BEING JUST A MERE STUDENT OF YOURS! I AM BETTER THAN ANYTHING YOU COULD\'VE IMAGINED!',
   },
   {
@@ -27,8 +27,11 @@ const iskaCutsceneState = {
   charIndex: 0,
 };
 
+let iskaCutscenePlayedThisMatch = false;
+
 function startIskaCutscene() {
   activeEnemyId = 'ISKA';
+  iskaCutscenePlayedThisMatch = true;
   iskaCutsceneState.step = 0;
   iskaCutsceneState.charIndex = 0;
   menuState.screen = 'ISKA_CUTSCENE';
@@ -69,15 +72,16 @@ window.addEventListener('keydown', (e) => {
   }
 }, true);
 
-// Redirect Frame-1 Campaign Start on Iska so her Cutscene always plays first
+// Redirect Frame-1 Campaign Start on Iska once per match start
 const _origTickIskaCutscene = GameEngine.prototype.tick;
 GameEngine.prototype.tick = function (p1Btns, p2Btns) {
   if (
+    !iskaCutscenePlayedThisMatch &&
     menuState.screen === 'PLAYING' &&
     this.state.frame === 1 &&
     MENU_CHALLENGERS.at(menuState.enemyIndex) &&
     MENU_CHALLENGERS.at(menuState.enemyIndex).id === 'ISKA' &&
-    menuState.titleIndex === 0 // Launched from Choose Enemy (Campaign)
+    menuState.titleIndex === 0
   ) {
     startIskaCutscene();
     return;
@@ -112,9 +116,13 @@ function drawShakyWrappedText(ctx, text, startX, startY, maxWidth, lineHeight, s
   });
 }
 
-// Render the Sacred Night Dojo Cutscene
+// Render the Sacred Night Dojo Cutscene & Reset Flag on Menus
 const _prevRenderIskaCutscene = Renderer.prototype.render;
 Renderer.prototype.render = function (engine) {
+  if (menuState.screen === 'TITLE' || menuState.screen === 'CAMPAIGN') {
+    iskaCutscenePlayedThisMatch = false;
+  }
+
   if (menuState.screen !== 'ISKA_CUTSCENE') {
     _prevRenderIskaCutscene.call(this, engine);
     return;
@@ -132,16 +140,13 @@ Renderer.prototype.render = function (engine) {
   }
 
   ctx.save();
-  // Sacred Night Dojo Background with the "MISTRZ" Scroll
   this.drawStage(f, w / 2, floorY, w, h, 560);
 
-  // MISTRZ standing calmly before his father's scroll
   const mDummy = Object.assign({}, engine.state.fighters.at(0), {
     name: 'MISTRZ', x: toFixed(-145), y: 0, facing: 1, state: 'IDLE', superMeter: 0,
   });
   this.drawFighter(mDummy, f, w / 2, floorY);
 
-  // ISKA storming in from the right (slides in during first 20 frames!)
   const slideX = Math.max(155, 360 - f * 11);
   const iDummy = Object.assign({}, engine.state.fighters.at(1), {
     name: 'ISKA', x: toFixed(slideX), y: 0, facing: -1, state: 'IDLE', superMeter: 0,
@@ -149,7 +154,6 @@ Renderer.prototype.render = function (engine) {
   });
   this.drawFighter(iDummy, f, w / 2, floorY);
 
-  // Cinematic Dialogue Box (Slightly taller to fit Iska's 3-line outburst comfortably)
   const boxY = h - 132;
   const boxH = 114;
   ctx.fillStyle = 'rgba(5, 8, 22, 0.93)';
@@ -158,13 +162,11 @@ Renderer.prototype.render = function (engine) {
   ctx.lineWidth = 3;
   ctx.strokeRect(36, boxY, w - 72, boxH);
 
-  // Speaker Nameplate
   ctx.fillStyle = current.speaker === 'ISKA' ? '#f87171' : '#facc15';
   ctx.font = '900 16px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(current.speaker, 58, boxY + 26);
 
-  // Typewriter + Shaky Text Rendering
   ctx.fillStyle = current.shake > 0 ? '#fee2e2' : '#f8fafc';
   ctx.font = current.shake > 0 ? 'bold 14px system-ui, sans-serif' : '15px system-ui, sans-serif';
   const shown = current.text.slice(0, iskaCutsceneState.charIndex);
