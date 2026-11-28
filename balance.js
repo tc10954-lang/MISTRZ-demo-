@@ -279,3 +279,23 @@ Renderer.prototype.render = function (engine) {
   }
   ctx.restore();
 };
+
+// 7. Clear [L] Super HUD Label & Instant Super Art Trigger
+const _origDrawHUDSuperLabel = Renderer.prototype.drawHUD;
+Renderer.prototype.drawHUD = function (state, w, h) {
+  _origDrawHUDSuperLabel.call(this, state, w, h);
+  const { ctx } = this;
+  const p1 = state.fighters.at(0);
+
+  if (p1 && p1.superMeter >= 1000) {
+    ctx.save();
+    // Cover the old "(↓↘→↓↘→+P)" label cleanly with a bright gold [L] prompt
+    ctx.fillStyle = '#050816';
+    ctx.fillRect(32, h - 62, 260, 16);
+    ctx.font = 'bold 12px monospace';
+    ctx.fillStyle = '#facc15';
+    ctx.textAlign = 'left';
+    ctx.fillText('★ SUPER MAX — PRESS [L]!', 36, h - 48);
+    ctx.restore();
+  }
+};
