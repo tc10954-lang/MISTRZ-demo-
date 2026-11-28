@@ -1,137 +1,117 @@
-// Anti-Spam Combat Overhaul: Chi Stamina System, Stale-Move Scaling & Adaptive AI Punishes
-const CHI_COSTS = {
-  ST_LP: 8, CR_LP: 8, J_LP: 8,
-  ST_LK: 10, CR_LK: 10, J_LK: 10,
-  ST_HP: 26, CR_HP: 26, F_HP: 28, J_HP: 26,
-  ST_HK: 30, CR_HK: 30, J_HK: 28,
-  QCF_LP: 32, QCF_HP: 36, DP_LP: 34, DP_HP: 38, QCB_LK: 32, QCB_HK: 36,
-  SUPER_ART: 0,
-};
+// Clean Arcade Combat Tuning: Hold-Forever Omni-Block & Fair Easy/Medium/Hard AI
 
-function initBalanceStats(fighter) {
-  fighter.chi = 100;
-  fighter.maxChi = 100;
-  fighter.exhaustedTimer = 0;
-  fighter.lastMoveId = '';
-  fighter.repeatCount = 0;
-}
-
-const _origResetBalance = GameEngine.prototype.reset;
-GameEngine.prototype.reset = function () {
-  _origResetBalance.call(this);
-  initBalanceStats(this.state.fighters.at(0));
-  initBalanceStats(this.state.fighters.at(1));
-};
-initBalanceStats(engine.state.fighters.at(0));
-initBalanceStats(engine.state.fighters.at(1));
-
-const _origStartMoveBal = GameEngine.prototype.startMove;
-GameEngine.prototype.startMove = function (f, move) {
-  const cost = CHI_COSTS[move.id] !== undefined ? CHI_COSTS[move.id] : 20;
-
-  if (f.exhaustedTimer > 0 && cost >= 20) {
-    return;
-  }
-
-  if (f.lastMoveId === move.id) {
-    f.repeatCount++;
-  } else {
-    f.lastMoveId = move.id;
-    f.repeatCount = 0;
-  }
-
-  f.chi = Math.max(0, f.chi - cost);
-  if (f.chi === 0 && cost >= 20) {
-    f.exhaustedTimer = 95;
-  }
-
-  if (move.id === 'ST_HK' || move.id === 'CR_HK' || move.id === 'ST_HP') {
-    move.recovery = Math.max(move.recovery, 24);
-    move.totalFrames = move.startup + move.active + move.recovery;
-  }
-
-  _origStartMoveBal.call(this, f, move);
-};
-
-const _origTickBal = GameEngine.prototype.tick;
-GameEngine.prototype.tick = function (p1Btns, p2Btns) {
-  _origTickBal.call(this, p1Btns, p2Btns);
-  if (menuState.screen !== 'PLAYING' || paused) return;
-
-  for (const f of this.state.fighters) {
-    if (f.exhaustedTimer > 0) {
-      f.exhaustedTimer--;
-      f.chi = Math.min(f.maxChi, f.chi + 0.65);
-    } else if (f.state !== 'ATTACK') {
-      f.chi = Math.min(f.maxChi, f.chi + 0.55);
-    }
-  }
-};
-const _origApplyHitBal = GameEngine.prototype.applyHit;
+// 1. True Hold-Forever Block: Holding [Space] blocks ALL grounded attacks (High, Mid, AND Low) continuously!
 GameEngine.prototype.applyHit = function (atk, def, hb, sx, sy) {
-  const origDamage = hb.damage;
-  const origPush = hb.pushbackX;
+  const defIn = this.buffers[def.index].getLatest(this.state.frame);
+  const holdingSpace = (defIn.buttons & BTN.BLOCK) !== 0;
+  const holdingBack = defIn.dir === 4 || defIn.dir === 1;
+  const crouch = defIn.dir === 1 || defIn.dir === 2 || defIn.dir === 3;
 
-  const staleMult = atk.repeatCount === 0 ? 1.0 : atk.repeatCount === 1 ? 0.7 : atk.repeatCount === 2 ? 0.45 : 0.3;
-  const isCounter = def.state === 'ATTACK';
-  const finalMult = staleMult * (isCounter ? 1.25 : 1.0);
+  const canGuardState =
+    def.y === 0 &&
+    (def.state === 'IDLE' ||
+      def.state === 'WALK_BACK' ||
+      def.state === 'WALK_FORWARD' ||
+      def.state === 'CROUCH' ||
+      def.state === 'BLOCKSTUN');
 
-  hb.damage = Math.max(8, Math.round(origDamage * finalMult));
-  hb.pushbackX = Math.round(origPush * (atk.repeatCount >= 2 ? 0.4 : 1.0));
-
-  _origApplyHitBal.call(this, atk, def, hb, sx, sy);
-
-  hb.damage = origDamage;
-  hb.pushbackX = origPush;
-};
-
-const _origGetAIBal = getAIInput;
-getAIInput = function () {
-  const p1 = engine.state.fighters.at(0);
-  const p2 = engine.state.fighters.at(1);
-  const dist = Math.abs(p1.x - p2.x);
-  const back = p2.facing === 1 ? BTN.LEFT : BTN.RIGHT;
-
-  if (p1.state === 'ATTACK' && p1.currentMove && p1.repeatCount >= 1 && dist < 200000) {
-    const isLow = p1.currentMove.id === 'CR_LK' || p1.currentMove.id === 'CR_HK';
-    if (p1.stateFrame > p1.currentMove.startup + p1.currentMove.active) {
-      return p2.superMeter >= 1000 ? BTN.SUPER : BTN.SPECIAL;
+  let blocked = false;
+  if (canGuardState) {
+    if (holdingSpace) {
+      // Holding Space blocks High, Mid, and Low forever as long as you hold it!
+      blocked = true;
+    } else if (holdingBack) {
+      if (hb.heightType === 'LOW' && crouch) blocked = true;
+      else if (hb.heightType === 'OVERHEAD' && !crouch) blocked = true;
+      else if (hb.heightType === 'MID' || hb.heightType === 'HIGH') blocked = true;
     }
-    return back | (isLow ? BTN.DOWN : 0);
   }
 
-  return _origGetAIBal();
+  atk.hitstopRemaining = hb.hitstop;
+  def.hitstopRemaining = hb.hitstop;
+  atk.superMeter = clamp(atk.superMeter + hb.superGain, 0, 1000);
+  def.superMeter = clamp(def.superMeter + Math.floor(hb.superGain / 2), 0, 1000);
+
+  const dir = atk.facing;
+  if (Math.abs(def.x + dir * hb.pushbackX) >= this.state.stageWidth) {
+    atk.vx = -dir * hb.pushbackX;
+  } else {
+    def.vx = dir * hb.pushbackX;
+  }
+
+  if (blocked) {
+    def.hp = Math.max(1, def.hp - Math.floor(hb.chip * 0.5));
+    def.state = 'BLOCKSTUN';
+    def.stateFrame = 0;
+    def.stunRemaining = Math.max(6, hb.blockstun - 3);
+    this.state.hitSparks.push({ x: sx, y: sy, frame: this.state.frame, isBlock: true });
+  } else {
+    const scale = Math.max(0.4, 1 - def.comboCount * 0.08);
+    const dmg = Math.round(hb.damage * scale);
+    def.hp = Math.max(0, def.hp - dmg);
+    def.comboCount++;
+    def.comboDamage += dmg;
+    def.currentMove = null;
+    this.state.screenShake = Math.min(14, Math.floor(hb.hitstop * 0.8));
+    this.state.hitSparks.push({ x: sx, y: sy, frame: this.state.frame, isBlock: false });
+
+    if (hb.launchY < 0) {
+      def.state = 'KNOCKDOWN';
+      def.vy = hb.launchY;
+      def.stunRemaining = 26;
+    } else {
+      def.state = 'HITSTUN';
+      def.stunRemaining = hb.hitstun;
+    }
+
+    if (def.hp <= 0) {
+      this.state.roundOver = true;
+      this.state.winnerText = `${atk.name} WINS! (Press R to Rematch)`;
+    }
+  }
 };
 
-const _origDrawHUDBal = Renderer.prototype.drawHUD;
-Renderer.prototype.drawHUD = function (state, w, h) {
-  _origDrawHUDBal.call(this, state, w, h);
-  const { ctx } = this;
-  const p1 = state.fighters.at(0);
-  const p2 = state.fighters.at(1);
-  const barW = Math.min(290, w * 0.29);
+// 2. Make Easy Mode Truly Relaxed & Fair (No Input-Reading Punishes!)
+const _baseGetAI = getAIInput;
+getAIInput = function () {
+  if (aiDifficulty === 1 && activeEnemyId !== 'KOWAL') {
+    const p1 = engine.state.fighters.at(0);
+    const p2 = engine.state.fighters.at(1);
+    const dist = Math.abs(p1.x - p2.x);
+    const fwd = p2.facing === 1 ? BTN.RIGHT : BTN.LEFT;
+    const cycle = engine.state.frame % 95;
 
-  const p1Color = p1.exhaustedTimer > 0 ? '#ef4444' : '#facc15';
-  const p2Color = p2.exhaustedTimer > 0 ? '#ef4444' : '#facc15';
-  this.drawSlantedBar(32, h - 70, barW, 8, p1.chi / p1.maxChi, p1Color, false, 8);
-  this.drawSlantedBar(w - 32 - barW, h - 70, barW, 8, p2.chi / p2.maxChi, p2Color, true, 8);
-
-  ctx.save();
-  ctx.font = 'bold 11px monospace';
-  ctx.textAlign = 'left';
-  if (p1.exhaustedTimer > 0) {
-    ctx.fillStyle = '#f87171';
-    ctx.fillText('CHI EXHAUSTED! (MIX LIGHTS & BLOCK)', 36, h - 76);
-  } else if (p1.repeatCount >= 2) {
-    ctx.fillStyle = '#fb923c';
-    ctx.fillText(`STALE MOVE (${p1.lastMoveId}) — REDUCED DMG`, 36, h - 76);
-  } else {
-    ctx.fillStyle = '#facc15';
-    ctx.fillText(`CHI ${Math.round(p1.chi)}%`, 36, h - 76);
+    if (dist > 220000) return fwd;
+    if (dist < 120000 && cycle === 25) return BTN.LP;
+    if (dist < 135000 && cycle === 65) return BTN.LK;
+    return 0;
   }
+  return _baseGetAI();
+};
 
-  ctx.textAlign = 'right';
-  ctx.fillStyle = p2.exhaustedTimer > 0 ? '#f87171' : '#facc15';
-  ctx.fillText(p2.exhaustedTimer > 0 ? 'CHI EXHAUSTED!' : `CHI ${Math.round(p2.chi)}%`, w - 36, h - 76);
-  ctx.restore();
+// 3. Draw a Clear Visual Guard Shield Whenever You Hold [Space]
+const _origRenderGuard = Renderer.prototype.render;
+Renderer.prototype.render = function (engine) {
+  _origRenderGuard.call(this, engine);
+  if (menuState.screen !== 'PLAYING') return;
+
+  const p1 = engine.state.fighters.at(0);
+  const p1In = engine.buffers.at(0).getLatest(engine.state.frame);
+  if ((p1In.buttons & BTN.BLOCK) !== 0 && p1.y === 0 && p1.state !== 'ATTACK' && p1.state !== 'HITSTUN') {
+    const { ctx } = this;
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    const p2 = engine.state.fighters.at(1);
+    const camX = w / 2 - toPixels((p1.x + p2.x) / 2) * 0.65;
+    const px = camX + toPixels(p1.x);
+    const py = h - 88 + toPixels(p1.y) - 70;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(px + p1.facing * 18, py, 52, p1.facing === 1 ? -1.1 : Math.PI - 1.1, p1.facing === 1 ? 1.1 : Math.PI + 1.1);
+    ctx.stroke();
+    ctx.restore();
+  }
 };
