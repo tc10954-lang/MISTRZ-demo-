@@ -315,3 +315,34 @@ Renderer.prototype.render = function (engine) {
     ctx.restore();
   }
 };
+// Display the Enemy's Final Win/Lose Quote cleanly above the Post-Match Victory Scroll
+const _origRenderFinalQuote = Renderer.prototype.render;
+Renderer.prototype.render = function (engine) {
+  _origRenderFinalQuote.call(this, engine);
+  if (menuState.screen !== 'PLAYING' || !engine.state.roundOver) return;
+  if (typeof dialogueState === 'undefined' || !dialogueState.text) return;
+
+  const { ctx } = this;
+  const w = ctx.canvas.width;
+  const p2 = engine.state.fighters.at(1);
+
+  ctx.save();
+  ctx.font = 'italic bold 14px system-ui, sans-serif';
+  const label = `${p2.name}: "${dialogueState.text}"`;
+  const boxW = Math.min(w - 80, ctx.measureText(label).width + 36);
+  const bx = w / 2 - boxW / 2;
+  const by = 52;
+
+  ctx.fillStyle = '#fefce8';
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, boxW, 34, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, w / 2, by + 22);
+  ctx.restore();
+};
