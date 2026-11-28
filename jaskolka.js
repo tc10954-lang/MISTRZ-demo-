@@ -613,39 +613,6 @@ getAIInput = function () {
   return fwd;
 };
 
-// 9. Fast 154 BPM Shamisen / Flute Assassin Soundtrack when fighting JASKÓŁKA
-if (typeof MUSIC_TRACKS !== 'undefined') {
-  MUSIC_TRACKS.JASKOLKA = {
-    stepSec: 0.13,
-    bass: Array.of(185.0, 0, 185.0, 220.0, 246.9, 220.0, 164.8, 185.0),
-    lead: Array.of(740.0, 880.0, 1108.7, 987.8, 880.0, 740.0, 659.3, 740.0),
-    wave: 'triangle',
-    vol: 0.055,
-  };
-  const _origUpdateMusicJaskolka = updateMusicSequencer;
-  updateMusicSequencer = function () {
-    if (menuState.screen === 'PLAYING' && activeEnemyId === 'JASKOLKA' && sfx.ctx && !sfx.muted && !paused) {
-      if (sfx.currentTrack !== 'JASKOLKA') {
-        sfx.currentTrack = 'JASKOLKA';
-        sfx.step = 0;
-        sfx.nextNoteTime = sfx.ctx.currentTime + 0.05;
-      }
-      const track = MUSIC_TRACKS.JASKOLKA;
-      while (sfx.nextNoteTime < sfx.ctx.currentTime + 0.12) {
-        const idx = sfx.step % track.bass.length;
-        const bassFreq = track.bass.at(idx);
-        const leadFreq = track.lead.at(idx);
-        const delay = Math.max(0, sfx.nextNoteTime - sfx.ctx.currentTime);
-        if (bassFreq > 0) sfx.playTone(bassFreq, bassFreq * 0.98, track.stepSec * 0.85, 'triangle', track.vol * 1.25, delay);
-        if (leadFreq > 0) sfx.playTone(leadFreq, leadFreq, track.stepSec * 0.72, 'triangle', track.vol * 0.9, delay);
-        sfx.step++;
-        sfx.nextNoteTime += track.stepSec;
-      }
-      return;
-    }
-    _origUpdateMusicJaskolka();
-  };
-}
 // 10. Priority Campaign Hook so selecting JASKÓŁKA launches her Rooftop Cutscene & Fight
 window.addEventListener('keydown', (e) => {
   if (menuState.screen === 'CAMPAIGN' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyU')) {
