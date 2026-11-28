@@ -646,3 +646,40 @@ if (typeof MUSIC_TRACKS !== 'undefined') {
     _origUpdateMusicJaskolka();
   };
 }
+// 10. Priority Campaign Hook so selecting JASKÓŁKA launches her Rooftop Cutscene & Fight
+window.addEventListener('keydown', (e) => {
+  if (menuState.screen === 'CAMPAIGN' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyU')) {
+    const chosen = MENU_CHALLENGERS.at(menuState.enemyIndex);
+    if (chosen && chosen.id === 'JASKOLKA' && chosen.unlocked) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      startJaskolkaCutscene();
+    }
+  }
+}, true);
+
+// Re-apply Jaskółka's stats, moves, and dialogue AFTER all earlier reset hooks
+const _finalResetJaskolka = GameEngine.prototype.reset;
+GameEngine.prototype.reset = function () {
+  _finalResetJaskolka.call(this);
+  if (activeEnemyId === 'JASKOLKA') {
+    const p1 = this.state.fighters.at(0);
+    const p2 = this.state.fighters.at(1);
+    p1.name = 'MISTRZ';
+    p2.name = 'JASKÓŁKA';
+    p2.color = '#312e81';
+    p2.accent = '#c084fc';
+    p2.hp = 850;
+    p2.maxHp = 850;
+    p2.moves = buildJaskolkaMoves();
+    p2.stats = {
+      walkFwd: toFixed(6.4),
+      walkBack: toFixed(5.4),
+      jumpY: toFixed(-19.2),
+      jumpX: toFixed(7.8),
+      grav: toFixed(0.82),
+    };
+    Object.assign(ENEMY_LINES, JASKOLKA_LINES);
+  }
+};
+
