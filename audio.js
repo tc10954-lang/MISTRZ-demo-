@@ -1,4 +1,4 @@
-// Procedural Web Audio API Sound Effects & 3-Track Arcade Soundtrack
+// Acoustic Polish-Dojo Web Audio Synthesizer (Taiko Drums, Plucked Cymbały/Lute, Bamboo Flute & Polish Folk Scales)
 class ArcadeAudio {
   constructor() {
     this.ctx = null;
@@ -18,38 +18,127 @@ class ArcadeAudio {
     }
   }
 
-  playTone(freq, endFreq, duration, type = 'triangle', vol = 0.14, delay = 0) {
+  // Warm Plucked String (Polish Cymbały / Lute) with Low-Pass Filter Envelope
+  playPluck(freq, duration = 0.6, vol = 0.12, delay = 0) {
+    if (this.muted || !this.ctx || freq <= 0) return;
+    const t = this.ctx.currentTime + delay;
+
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'triangle';
+    osc2.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, t);
+    osc2.frequency.setValueAtTime(freq * 2, t); // Warm octave harmonic
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(freq * 5.5, t);
+    filter.frequency.exponentialRampToValueAtTime(freq * 1.1, t + duration * 0.85);
+
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc1.start(t);
+    osc2.start(t);
+    osc1.stop(t + duration);
+    osc2.stop(t + duration);
+  }
+
+  // Airy Bamboo / Highland Shepherd Flute (Soft Attack + Gentle Vibrato)
+  playFlute(freq, duration = 0.7, vol = 0.08, delay = 0) {
+    if (this.muted || !this.ctx || freq <= 0) return;
+    const t = this.ctx.currentTime + delay;
+
+    const osc = this.ctx.createOscillator();
+    const vibrato = this.ctx.createOscillator();
+    const vibGain = this.ctx.createGain();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+
+    vibrato.type = 'sine';
+    vibrato.frequency.setValueAtTime(5.2, t);
+    vibGain.gain.setValueAtTime(3.5, t);
+    vibrato.connect(vibGain);
+    vibGain.connect(osc.frequency);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, t);
+
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.09);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(t);
+    vibrato.start(t);
+    osc.stop(t + duration);
+    vibrato.stop(t + duration);
+  }
+
+  // Deep Booming Taiko War Drum
+  playTaiko(pitch = 95, vol = 0.22, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(pitch * 1.45, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(32, pitch * 0.48), t + 0.32);
+
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.38);
+  }
+
+  // Crisp Wooden Dojo Clapper (Hyoshigi) / Forge Anvil Clink
+  playWoodClack(freq = 920, vol = 0.06, delay = 0) {
     if (this.muted || !this.ctx) return;
     const t = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = type;
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, t);
-    if (endFreq !== freq) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
-    }
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.72, t + 0.06);
     gain.gain.setValueAtTime(vol, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(t);
-    osc.stop(t + duration);
+    osc.stop(t + 0.07);
   }
 
-  playNoise(duration, filterFreq = 800, vol = 0.15) {
+  playNoise(duration, filterFreq = 650, vol = 0.14) {
     if (this.muted || !this.ctx) return;
     const t = this.ctx.currentTime;
     const bufferSize = Math.floor(this.ctx.sampleRate * duration);
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-
     const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
+    filter.type = 'lowpass';
     filter.frequency.setValueAtTime(filterFreq, t);
 
     const gain = this.ctx.createGain();
@@ -62,45 +151,45 @@ class ArcadeAudio {
     src.start(t);
   }
 
-  // --- SOUND EFFECTS ---
-  sfxMenuMove() { this.playTone(520, 620, 0.06, 'square', 0.06); }
+  // --- ORGANIC MARTIAL-ARTS SOUND EFFECTS ---
+  sfxMenuMove() { this.playWoodClack(780, 0.06); }
   sfxMenuSelect() {
-    this.playTone(587, 880, 0.1, 'square', 0.09, 0);
-    this.playTone(880, 1174, 0.14, 'square', 0.09, 0.07);
+    this.playPluck(440, 0.45, 0.11, 0);
+    this.playPluck(659.25, 0.65, 0.12, 0.06);
   }
   sfxWhiff(heavy) {
-    this.playNoise(heavy ? 0.14 : 0.08, heavy ? 420 : 780, heavy ? 0.12 : 0.07);
+    this.playNoise(heavy ? 0.15 : 0.09, heavy ? 420 : 720, heavy ? 0.13 : 0.08);
   }
   sfxHit(heavy) {
-    this.playTone(heavy ? 145 : 210, 38, heavy ? 0.22 : 0.12, 'sawtooth', heavy ? 0.24 : 0.16);
-    this.playNoise(heavy ? 0.16 : 0.09, heavy ? 550 : 950, heavy ? 0.2 : 0.12);
+    this.playTaiko(heavy ? 115 : 155, heavy ? 0.28 : 0.18, 0);
+    this.playNoise(heavy ? 0.14 : 0.08, heavy ? 680 : 950, heavy ? 0.18 : 0.11);
   }
   sfxBlock() {
-    this.playTone(760, 420, 0.09, 'square', 0.12);
-    this.playTone(1140, 880, 0.07, 'triangle', 0.09);
+    this.playWoodClack(620, 0.14, 0);
+    this.playWoodClack(940, 0.10, 0.02);
   }
   sfxFireball() {
-    this.playTone(680, 190, 0.24, 'sawtooth', 0.14);
+    this.playFlute(520, 0.28, 0.12, 0);
+    this.playNoise(0.22, 900, 0.12);
   }
   sfxSuper() {
-    this.playTone(220, 880, 0.35, 'sawtooth', 0.18, 0);
-    this.playTone(330, 1320, 0.4, 'square', 0.14, 0.08);
+    this.playTaiko(75, 0.30, 0);
+    this.playPluck(329.6, 0.7, 0.14, 0.02);
+    this.playPluck(493.9, 0.8, 0.14, 0.08);
+    this.playFlute(659.3, 0.9, 0.12, 0.12);
   }
   sfxKO() {
-    this.playTone(180, 42, 0.75, 'sawtooth', 0.26, 0);
-    this.playTone(130, 35, 0.85, 'triangle', 0.24, 0.12);
-    this.playNoise(0.45, 320, 0.22);
+    this.playTaiko(62, 0.36, 0);
+    this.playPluck(220, 1.3, 0.16, 0.05);
+    this.playPluck(329.6, 1.4, 0.14, 0.12);
   }
 }
 
 const sfx = new ArcadeAudio();
 
-// Unlock Web Audio on first keypress or click + Toggle Mute with [V]
 window.addEventListener('keydown', (e) => {
   sfx.unlock();
-  if (e.code === 'KeyV') {
-    sfx.muted = !sfx.muted;
-  }
+  if (e.code === 'KeyV') sfx.muted = !sfx.muted;
   if (menuState.screen !== 'PLAYING' || paused) {
     if (e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'KeyA' || e.code === 'KeyD' || e.code.startsWith('Arrow')) {
       sfx.sfxMenuMove();
@@ -110,28 +199,39 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('pointerdown', () => sfx.unlock());
-// --- 3 LOOPING ARCADE SOUNDTRACKS (MENU, ISKA, KOWAL) ---
+// --- 4 ACOUSTIC POLISH-DOJO SOUNDTRACKS ---
 const MUSIC_TRACKS = {
+  // 1. Menu & Cutscenes: "Wiatr nad Tatrami" (Polish Highland Dorian scale on Plucked Lute + Shepherd Flute)
   MENU: {
-    stepSec: 0.24,
-    bass: Array.of(146.8, 0, 146.8, 174.6, 130.8, 0, 110.0, 130.8), // D minor meditative pulse
-    lead: Array.of(587.3, 0, 523.3, 440.0, 392.0, 440.0, 523.3, 0),
-    wave: 'triangle',
-    vol: 0.055,
+    stepSec: 0.34,
+    taiko: Array.of(85, 0, 0, 0, 72, 0, 0, 0),
+    pluck: Array.of(146.83, 220.0, 293.66, 329.63, 349.23, 329.63, 293.66, 220.0), // D Dorian (D A D E F E D A)
+    flute: Array.of(587.33, 0, 0, 659.25, 698.46, 0, 587.33, 523.25),
+    wood:  Array.of(0, 0, 0, 0, 0, 0, 880, 0),
   },
+  // 2. Iska: "Krakowski Polonez Ognia" (Driving 3/4 Polish Polonaise Rhythm + Plucked Cymbały)
   ISKA: {
-    stepSec: 0.145, // Fast 142 BPM high-energy rushdown theme
-    bass: Array.of(164.8, 164.8, 196.0, 164.8, 220.0, 196.0, 146.8, 164.8), // E minor arcade rock
-    lead: Array.of(659.3, 784.0, 987.8, 784.0, 880.0, 784.0, 659.3, 587.3),
-    wave: 'square',
-    vol: 0.05,
+    stepSec: 0.19,
+    taiko: Array.of(105, 0, 92, 92, 105, 0, 92, 0, 82, 0, 92, 92), // Classic Polonaise DUM - da-da - DUM cadence
+    pluck: Array.of(164.81, 246.94, 329.63, 392.0, 369.99, 329.63, 293.66, 329.63, 246.94, 293.66, 329.63, 246.94),
+    flute: Array.of(659.25, 0, 0, 783.99, 739.99, 0, 659.25, 0, 587.33, 0, 659.25, 0),
+    wood:  Array.of(980, 0, 1180, 1180, 980, 0, 1180, 0, 980, 0, 1180, 1180),
   },
+  // 3. Kowal: "Kuźnia w Górach" (Heavy Taiko War Drums + Iron Anvil Chimes + Low Drone)
   KOWAL: {
-    stepSec: 0.22, // Heavy, stomping 108 BPM forge-boss theme
-    bass: Array.of(98.0, 0, 98.0, 98.0, 116.5, 0, 87.3, 82.4), // Low G / F# industrial anvil stomp
-    lead: Array.of(293.7, 0, 349.2, 329.6, 261.6, 0, 246.9, 220.0),
-    wave: 'sawtooth',
-    vol: 0.055,
+    stepSec: 0.28,
+    taiko: Array.of(68, 0, 68, 82, 62, 0, 68, 0),
+    pluck: Array.of(110.0, 164.81, 220.0, 261.63, 246.94, 196.0, 164.81, 146.83), // Deep A minor highland drone
+    flute: Array.of(329.63, 0, 392.0, 0, 369.99, 0, 293.66, 0),
+    wood:  Array.of(0, 0, 1480, 0, 0, 0, 1320, 1480), // Forged iron anvil strikes
+  },
+  // 4. Jaskółka: "Cień nad Wawelem" (Fast Nocturnal Cymbały Arpeggios + Bamboo Night Flute)
+  JASKOLKA: {
+    stepSec: 0.16,
+    taiko: Array.of(98, 0, 0, 88, 0, 98, 0, 0),
+    pluck: Array.of(196.0, 293.66, 392.0, 466.16, 587.33, 466.16, 392.0, 293.66), // G minor nocturnal cymbały
+    flute: Array.of(783.99, 0, 932.33, 880.0, 783.99, 0, 698.46, 783.99),
+    wood:  Array.of(1120, 0, 0, 1340, 0, 1120, 0, 1340),
   },
 };
 
@@ -143,6 +243,8 @@ function updateMusicSequencer() {
       ? 'MENU'
       : activeEnemyId === 'KOWAL'
       ? 'KOWAL'
+      : activeEnemyId === 'JASKOLKA'
+      ? 'JASKOLKA'
       : 'ISKA';
 
   if (sfx.currentTrack !== desired) {
@@ -154,22 +256,20 @@ function updateMusicSequencer() {
   const track = MUSIC_TRACKS[desired];
   if (!track) return;
 
-  while (sfx.nextNoteTime < sfx.ctx.currentTime + 0.12) {
-    const idx = sfx.step % track.bass.length;
-    const bassFreq = track.bass[idx];
-    const leadFreq = track.lead[idx];
+  while (sfx.nextNoteTime < sfx.ctx.currentTime + 0.14) {
+    const len = track.pluck.length;
+    const idx = sfx.step % len;
     const delay = Math.max(0, sfx.nextNoteTime - sfx.ctx.currentTime);
 
-    if (bassFreq > 0) {
-      sfx.playTone(bassFreq, bassFreq * 0.98, track.stepSec * 0.85, 'triangle', track.vol * 1.3, delay);
-    }
-    if (leadFreq > 0) {
-      sfx.playTone(leadFreq, leadFreq, track.stepSec * 0.75, track.wave, track.vol * 0.85, delay);
-    }
-    // Kowal's metallic forge anvil clink on beat 3 & 7
-    if (desired === 'KOWAL' && (idx === 2 || idx === 6)) {
-      sfx.playTone(1320, 980, 0.08, 'square', 0.03, delay);
-    }
+    const tPitch = track.taiko.at(idx);
+    const pFreq = track.pluck.at(idx);
+    const fFreq = track.flute.at(idx);
+    const wFreq = track.wood.at(idx);
+
+    if (tPitch > 0) sfx.playTaiko(tPitch, 0.16, delay);
+    if (pFreq > 0) sfx.playPluck(pFreq, track.stepSec * 2.4, 0.09, delay);
+    if (fFreq > 0) sfx.playFlute(fFreq, track.stepSec * 2.8, 0.065, delay);
+    if (wFreq > 0) sfx.playWoodClack(wFreq, 0.04, delay);
 
     sfx.step++;
     sfx.nextNoteTime += track.stepSec;
