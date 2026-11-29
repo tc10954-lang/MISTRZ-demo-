@@ -906,3 +906,26 @@ ctx.fillText('[SPACE / ENTER] RETURN TO MENU', w / 2, h - 34);
 }
 ctx.restore();
 };
+
+// Re-apply Kruk's stats, moveset & lines AFTER kowal.js's reset hook
+const _postKowalResetKruk = GameEngine.prototype.reset;
+GameEngine.prototype.reset = function () {
+  _postKowalResetKruk.call(this);
+  if (activeEnemyId === 'KRUK') {
+    const p2 = this.state.fighters.at(1);
+    p2.name = 'KRUK';
+    p2.color = '#0f172a';
+    p2.accent = '#10b981';
+    p2.hp = 1050;
+    p2.maxHp = 1050;
+    p2.moves = buildKrukMoves();
+    p2.stats = {
+      walkFwd: toFixed(4.4),
+      walkBack: toFixed(3.8),
+      jumpY: toFixed(-16.5),
+      jumpX: toFixed(5.4),
+      grav: toFixed(0.95),
+    };
+    Object.assign(ENEMY_LINES, KRUK_LINES);
+  }
+};
