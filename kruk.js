@@ -929,3 +929,38 @@ GameEngine.prototype.reset = function () {
     Object.assign(ENEMY_LINES, KRUK_LINES);
   }
 };
+// Intercept any earlier script (iska_cutscene.js / jaskolka.js / modes.js) launching a fight when KRUK is selected
+const _forceKrukOnReset = GameEngine.prototype.reset;
+GameEngine.prototype.reset = function () {
+  if (
+    typeof MENU_CHALLENGERS !== 'undefined' &&
+    MENU_CHALLENGERS[menuState.enemyIndex]?.id === 'KRUK' &&
+    menuState.screen !== 'KRUK_SCENE'
+  ) {
+    activeEnemyId = 'KRUK';
+  }
+
+  _forceKrukOnReset.call(this);
+
+  if (activeEnemyId === 'KRUK') {
+    const p2 = this.state.fighters.at(1);
+    p2.name = 'KRUK';
+    p2.color = '#0f172a';
+    p2.accent = '#10b981';
+    p2.hp = 1050;
+    p2.maxHp = 1050;
+    p2.moves = buildKrukMoves();
+    p2.stats = {
+      walkFwd: toFixed(4.4),
+      walkBack: toFixed(3.8),
+      jumpY: toFixed(-16.5),
+      jumpX: toFixed(5.4),
+      grav: toFixed(0.95),
+    };
+    Object.assign(ENEMY_LINES, KRUK_LINES);
+
+    if (!krukScene.outroTriggered && krukScene.mode === 'NONE' && menuState.screen === 'PLAYING') {
+      startKrukIntro();
+    }
+  }
+};
