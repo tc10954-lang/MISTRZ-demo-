@@ -61,34 +61,22 @@ function warpToIskaScene() {
 function warpToKowalScene() {
   warpState.open = false;
   activeEnemyId = 'KOWAL';
-  if (typeof startKowalCutscene === 'function') {
-    startKowalCutscene();
-  } else if (typeof kowalCutscene !== 'undefined') {
-    kowalCutscene.step = 0;
-    kowalCutscene.charIndex = 0;
-    menuState.screen = 'KOWAL_CUTSCENE';
-  } else {
-    warpToBattle('KOWAL');
-  }
+  if (typeof startKowalCutscene === 'function') startKowalCutscene();
+  else if (typeof kowalCutscene !== 'undefined') { kowalCutscene.step = 0; kowalCutscene.charIndex = 0; menuState.screen = 'KOWAL_CUTSCENE'; }
+  else warpToBattle('KOWAL');
 }
 
 function warpToKrukIntro() {
   warpState.open = false;
-  if (typeof startKrukIntro === 'function') {
-    startKrukIntro();
-  } else {
-    warpToBattle('KRUK');
-  }
+  if (typeof startKrukIntro === 'function') startKrukIntro();
+  else warpToBattle('KRUK');
 }
 
 function warpToKrukOutro() {
   warpState.open = false;
   activeEnemyId = 'KRUK';
-  if (typeof triggerKrukKillOutro === 'function') {
-    triggerKrukKillOutro();
-  } else {
-    warpToBattle('KRUK');
-  }
+  if (typeof triggerKrukKillOutro === 'function') triggerKrukKillOutro();
+  else warpToBattle('KRUK');
 }
 
 function warpEnemyOneHP() {
@@ -98,13 +86,18 @@ function warpEnemyOneHP() {
   menuState.screen = 'PLAYING';
 }
 
-// Listen for "0456" typed directly on the Menu, or [F9] / [`] anytime
-window.addEventListener('keydown', (e) => {
-  if (warpState.errorShake > 0) warpState.errorShake--;
+function extractDigit(e) {
+  if (e.key >= '0' && e.key <= '9') return e.key;
+  if (e.code && e.code.startsWith('Digit')) return e.code.slice(5);
+  if (e.code && e.code.startsWith('Numpad')) return e.code.slice(6);
+  return '';
+}
 
-  // If Warp Menu is currently open
+// Capture on DOCUMENT first so menu.js can NEVER block the keystrokes
+document.addEventListener('keydown', (e) => {
   if (warpState.open) {
     e.stopImmediatePropagation();
+    e.preventDefault();
     const list = getWarpDestinations();
     if (e.code === 'Escape' || e.code === 'Backquote' || e.code === 'F9') {
       warpState.open = false;
@@ -118,16 +111,17 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // If Passcode Prompt is open
   if (warpState.prompting) {
     e.stopImmediatePropagation();
+    e.preventDefault();
+    const d = extractDigit(e);
     if (e.code === 'Escape') {
       warpState.prompting = false;
       warpState.typed = '';
     } else if (e.code === 'Backspace') {
       warpState.typed = warpState.typed.slice(0, -1);
-    } else if (e.key >= '0' && e.key <= '9' && warpState.typed.length < 4) {
-      warpState.typed += e.key;
+    } else if (d.length === 1 && warpState.typed.length < 4) {
+      warpState.typed += d;
       if (warpState.typed.length === 4) {
         if (warpState.typed === WARP_CODE) {
           warpState.prompting = false;
@@ -143,16 +137,19 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Open Passcode Prompt with [`] or [F9], OR auto-unlock when typing "0456" on any menu screen
+  // Open passcode box with [`] or [F9]
   if (e.code === 'Backquote' || e.code === 'F9') {
     e.stopImmediatePropagation();
+    e.preventDefault();
     warpState.prompting = true;
     warpState.typed = '';
     return;
   }
 
-  if (menuState.screen !== 'PLAYING' && e.key >= '0' && e.key <= '9') {
-    warpState.buffer = (warpState.buffer + e.key).slice(-4);
+  // Or just type 0-4-5-6 directly on the Title / Menu screen
+  const d = extractDigit(e);
+  if (d.length === 1 && menuState.screen !== 'PLAYING') {
+    warpState.buffer = (warpState.buffer + d).slice(-4);
     if (warpState.buffer === WARP_CODE) {
       warpState.buffer = '';
       warpState.open = true;
@@ -161,7 +158,20 @@ window.addEventListener('keydown', (e) => {
   }
 }, true);
 
-// Draw Passcode Box & Warp Selector Overlay on Top of Canvas
+// Clicking the bottom-right corner of the Title Screen also opens the Passcode box
+document.addEventListener('pointerdown', (e) => {
+  if (menuState.screen === 'TITLE' && !warpState.open && !warpState.prompting) {
+    const c = document.querySelector('canvas');
+    if (!c) return;
+    const rect = c.getBoundingClientRect();
+    if (e.clientX - rect.left > rect.width - 110 && e.clientY - rect.top > rect.height - 80) {
+      warpState.prompting = true;
+      warpState.typed = '';
+    }
+  }
+}, true);
+
+// Render Passcode Modal & Warp Menu Overlay (Zero spoilers on Title Screen)
 const _origRenderWarp = Renderer.prototype.render;
 Renderer.prototype.render = function (engine) {
   _origRenderWarp.call(this, engine);
@@ -170,17 +180,6 @@ Renderer.prototype.render = function (engine) {
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
 
-  // Subtle corner hint on Title Screen
-  if (menuState.screen === 'TITLE' && !warpState.open && !warpState.prompting) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-    ctx.font = '11px monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText('[0456 / `] WARP', w - 20, h - 14);
-    ctx.restore();
-  }
-
-  // Passcode Entry Modal
   if (warpState.prompting) {
     ctx.save();
     ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
@@ -203,7 +202,7 @@ Renderer.prototype.render = function (engine) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#facc15';
     ctx.font = '900 16px monospace';
-    ctx.fillText('ENTER WARP PASSCODE', w / 2 + shakeX, by + 38);
+    ctx.fillText('ENTER PASSCODE', w / 2 + shakeX, by + 38);
 
     const masked = warpState.typed.padEnd(4, '_').split('').join('  ');
     ctx.fillStyle = warpState.errorShake > 0 ? '#f87171' : '#f8fafc';
@@ -217,7 +216,6 @@ Renderer.prototype.render = function (engine) {
     return;
   }
 
-  // Full Warp & Cutscene Selector Overlay
   if (warpState.open) {
     const list = getWarpDestinations();
     ctx.save();
@@ -267,48 +265,3 @@ Renderer.prototype.render = function (engine) {
     ctx.restore();
   }
 };
-// Remove the spoiler corner text and make "0456" work reliably anywhere on the menu!
-Renderer.prototype.render = function (engine) {
-  _origRenderWarp.call(this, engine);
-
-  // Paint over the old corner hint cleanly with the menu background edge
-  if (menuState.screen === 'TITLE' && !warpState.open && !warpState.prompting) {
-    const { ctx } = this;
-    const w = ctx.canvas.width;
-    const h = ctx.canvas.height;
-    ctx.save();
-    ctx.fillStyle = '#090d16';
-    ctx.fillRect(w - 175, h - 30, 165, 24);
-    ctx.restore();
-  }
-};
-
-// Reliable Digit0-9 / Numpad0-9 listener so typing "0456" on the menu always triggers
-window.addEventListener('keydown', (e) => {
-  if (warpState.open || warpState.prompting) return;
-  let digit = '';
-  if (e.code && e.code.startsWith('Digit')) digit = e.code.replace('Digit', '');
-  else if (e.code && e.code.startsWith('Numpad')) digit = e.code.replace('Numpad', '');
-  if (digit.length === 1 && menuState.screen !== 'PLAYING') {
-    warpState.buffer = (warpState.buffer + digit).slice(-4);
-    if (warpState.buffer === WARP_CODE) {
-      warpState.buffer = '';
-      warpState.open = true;
-      warpState.selectedIndex = 0;
-    }
-  }
-}, true);
-
-// Secret bottom-right corner click opens the Passcode Prompt box without revealing the code
-window.addEventListener('pointerdown', (e) => {
-  if (menuState.screen === 'TITLE' && !warpState.open && !warpState.prompting) {
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    if (x > rect.width - 90 && y > rect.height - 60) {
-      warpState.prompting = true;
-      warpState.typed = '';
-    }
-  }
-});
-
