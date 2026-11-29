@@ -984,3 +984,535 @@ GameEngine.prototype.tick = function (p1Btns, p2Btns) {
   }
   _introCatchTick.call(this, p1Btns, p2Btns);
 };
+// 9. UPGRADED CINEMATIC 4-CAMERA-ANGLE KILL OUTRO CUTSCENE FOR KRUK
+drawKrukCutsceneScreen = function (renderer, engine) {
+  const { ctx } = renderer;
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  const f = engine.state.frame;
+  const floorY = h - 135;
+
+  krukScene.timer++;
+
+  // --- INTRO CUTSCENE (UNCHANGED) ---
+  if (krukScene.mode === 'INTRO') {
+    const current = KRUK_INTRO_CUTSCENE[krukScene.step];
+    if (f % 2 === 0 && krukScene.charIndex < current.text.length) {
+      krukScene.charIndex++;
+    }
+
+    ctx.save();
+    drawUlicaDiablaStage(ctx, f, w / 2, floorY, w, h);
+
+    const mDummy = Object.assign({}, engine.state.fighters.at(0), {
+      name: 'MISTRZ', x: toFixed(-150), y: 0, facing: 1, state: 'IDLE', superMeter: 0,
+    });
+    renderer.drawFighter(mDummy, f, w / 2, floorY);
+
+    const sackX = w / 2 - 195;
+    ctx.fillStyle = '#78350f';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(sackX, floorY - 14, 18, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const kDummy = Object.assign({}, engine.state.fighters.at(1), {
+      name: 'KRUK', x: toFixed(155), y: 0, facing: -1, state: 'IDLE', superMeter: 0,
+    });
+    renderer.drawFighter(kDummy, f, w / 2, floorY);
+
+    ctx.fillStyle = 'rgba(3, 7, 18, 0.94)';
+    ctx.fillRect(36, h - 132, w - 72, 114);
+    ctx.strokeStyle = current.speaker === 'KRUK' ? '#10b981' : '#facc15';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, h - 132, w - 72, 114);
+
+    ctx.fillStyle = current.speaker === 'KRUK' ? '#10b981' : '#facc15';
+    ctx.font = '900 16px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(current.speaker, 58, h - 104);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '15px system-ui, sans-serif';
+    const shown = current.text.slice(0, krukScene.charIndex);
+    const words = shown.split(' ');
+    const lines = Array.of('');
+    for (const word of words) {
+      const idx = lines.length - 1;
+      if ((lines[idx] + ' ' + word).length > 88) lines.push(word);
+      else lines[idx] = (lines[idx] + ' ' + word).trim();
+    }
+    lines.forEach((ln, i) => ctx.fillText(ln, 58, h - 78 + i * 21));
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('[SPACE / ENTER] CONTINUE   •   [ESC] SKIP', w - 54, h - 26);
+    ctx.restore();
+    return;
+  }
+
+  // Helper: Cinema Letterbox Bars & Rain Overlay
+  function drawCinemaBarsAndRain(rainAlpha = 0.25) {
+    ctx.strokeStyle = `rgba(148, 163, 184, ${rainAlpha})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 65; i++) {
+      const rx = ((i * 83 + f * 5) % (w + 100)) - 50;
+      const ry = (i * 47 + f * 16) % h;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 6, ry + 18);
+    }
+    ctx.stroke();
+
+    // Top & Bottom 2.39:1 Widescreen Cinema Bars
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, 46);
+    ctx.fillRect(0, h - 46, w, 46);
+  }
+
+  // =========================================================================
+  // CAMERA ANGLE 1: HIGH-ANGLE OVERHEAD CLOSE-UP OF KRUK BLEEDING ON COBBLESTONES
+  // =========================================================================
+  if (krukScene.step === 0) {
+    const lineText = '"Go on, finish me."';
+    if (f % 3 === 0 && krukScene.charIndex < lineText.length) krukScene.charIndex++;
+
+    ctx.save();
+    // Dark wet cobblestone texture filling the whole frame (top-down camera)
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle cobblestone blocks seen from above
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.7)';
+    ctx.lineWidth = 2;
+    for (let row = 0; row < 12; row++) {
+      const yPos = row * 54;
+      const offset = (row % 2) * 45;
+      for (let col = -1; col < 14; col++) {
+        ctx.strokeRect(col * 90 + offset, yPos, 88, 52);
+      }
+    }
+
+    // Warm streetlamp reflection shimmer on wet stones
+    const lampReflect = ctx.createRadialGradient(w * 0.25, h * 0.28, 10, w * 0.25, h * 0.28, 280);
+    lampReflect.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
+    lampReflect.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = lampReflect;
+    ctx.fillRect(0, 0, w, h);
+
+    const kx = w * 0.52;
+    const ky = h * 0.45;
+    const poolR = Math.min(185, 65 + krukScene.timer * 0.65);
+
+    // Glistening, spreading crimson blood pool beneath Kruk
+    const bloodPool = ctx.createRadialGradient(kx + 15, ky + 15, 18, kx + 15, ky + 15, poolR);
+    bloodPool.addColorStop(0, '#450a0a');
+    bloodPool.addColorStop(0.55, '#7f1d1d');
+    bloodPool.addColorStop(0.88, 'rgba(153, 27, 27, 0.85)');
+    bloodPool.addColorStop(1, 'rgba(69, 10, 10, 0)');
+    ctx.fillStyle = bloodPool;
+    ctx.beginPath();
+    ctx.ellipse(kx + 15, ky + 15, poolR * 1.25, poolR * 0.82, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Raindrop ripples expanding across the blood pool
+    const ripple = (krukScene.timer * 1.4) % 70;
+    ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 * (1 - ripple / 70)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(kx + 45, ky + 25, ripple, ripple * 0.55, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Close-up of Kruk's tattered raven trenchcoat & slumped shoulders from above
+    ctx.save();
+    ctx.translate(kx, ky);
+    ctx.rotate(-0.22);
+
+    ctx.fillStyle = '#090d16';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(-20, 18, 118, 68, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Outstretched bruised arm on the stones
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(45, -18, 115, 34, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    // Close-up of Kruk's bruised head & torn emerald scarf mask
+    ctx.fillStyle = '#d6a67c';
+    ctx.beginPath();
+    ctx.arc(-52, -16, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Torn emerald scarf half-mask stained with blood
+    ctx.fillStyle = '#064e3b';
+    ctx.beginPath();
+    ctx.arc(-46, -6, 45, 0.05 * Math.PI, 0.95 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(153, 27, 27, 0.75)';
+    ctx.beginPath();
+    ctx.arc(-32, 14, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Slicked-back black raven hair splayed on wet stone
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.arc(-62, -26, 46, Math.PI * 0.75, Math.PI * 1.95);
+    ctx.fill();
+
+    // Half-lidded, defiant yet fading eyes looking up at Mistrz
+    ctx.fillStyle = '#fef2f2';
+    ctx.beginPath();
+    ctx.ellipse(-34, -22, 11, 6, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.arc(-32, -22, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Mistrz's dark shadow falling over Kruk from the left edge
+    const shadowGrad = ctx.createLinearGradient(0, h * 0.5, w * 0.42, h * 0.5);
+    shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.88)');
+    shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shadowGrad;
+    ctx.fillRect(0, 0, w * 0.45, h);
+
+    drawCinemaBarsAndRain(0.32);
+
+    // Subtitle Box inside cinema framing
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+    ctx.fillRect(w * 0.14, h - 134, w * 0.72, 74);
+    ctx.strokeStyle = '#991b1b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(w * 0.14, h - 134, w * 0.72, 74);
+
+    ctx.fillStyle = '#ef4444';
+    ctx.font = '900 13px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('KRUK', w * 0.16, h - 110);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'italic 18px system-ui, sans-serif';
+    ctx.fillText(lineText.slice(0, krukScene.charIndex), w * 0.16, h - 80);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('[SPACE / ENTER]', w * 0.84, h - 72);
+
+    ctx.restore();
+    return;
+  }
+  // =========================================================================
+  // CAMERA ANGLE 2: PITCH BLACK — VISCERAL PUNCHES & FINAL GROAN IN THE DARK
+  // =========================================================================
+  if (krukScene.step === 1) {
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+
+    // Brief, visceral crimson impact flashes synced to the punches in the dark
+    if (
+      (krukScene.timer >= 2 && krukScene.timer <= 6) ||
+      (krukScene.timer >= 21 && krukScene.timer <= 25) ||
+      (krukScene.timer >= 40 && krukScene.timer <= 46)
+    ) {
+      ctx.fillStyle = 'rgba(153, 27, 27, 0.28)';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    if (krukScene.timer >= 135) {
+      krukScene.step = 2;
+      krukScene.timer = 0;
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // CAMERA ANGLE 3: DRAMATIC CLOSE-UP OF MASKED MISTRZ — MORTIFIED EYES & BLOODY HANDS
+  // =========================================================================
+  if (krukScene.step === 2) {
+    ctx.save();
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(0, 0, w, h);
+
+    // Cold blue-amber streetlamp backlight halo behind Mistrz's silhouette
+    const halo = ctx.createRadialGradient(w * 0.5, h * 0.36, 25, w * 0.5, h * 0.36, 320);
+    halo.addColorStop(0, 'rgba(51, 65, 85, 0.85)');
+    halo.addColorStop(0.55, 'rgba(15, 23, 42, 0.45)');
+    halo.addColorStop(1, 'rgba(2, 6, 23, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.37;
+    // Anxious deep breath rise and heavy sigh fall
+    const breathCycle = Math.sin(krukScene.timer * 0.075);
+    const chestRise = breathCycle * 6;
+    const tremble = Math.sin(f * 0.9) * 1.8;
+
+    // Close-Up Shoulders & Tattered White Martial-Arts Gi
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 190, h);
+    ctx.lineTo(cx - 140, cy + 72 + chestRise);
+    ctx.lineTo(cx + 140, cy + 72 + chestRise);
+    ctx.lineTo(cx + 190, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tattered Gi rips & crimson blood splatters on chest
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 85, cy + 95 + chestRise);
+    ctx.lineTo(cx - 65, cy + 125 + chestRise);
+    ctx.lineTo(cx - 78, cy + 145 + chestRise);
+    ctx.stroke();
+
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath();
+    ctx.arc(cx + 48, cy + 112 + chestRise, 15, 0, Math.PI * 2);
+    ctx.arc(cx - 46, cy + 132 + chestRise, 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Full Ninja Cowl / Hood Framing Mistrz's Head
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 8 + chestRise * 0.4, 78, 92, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Skin Eye-Slit Opening Across Upper Face
+    ctx.fillStyle = '#f5d0a9';
+    ctx.beginPath();
+    ctx.roundRect(cx - 58, cy - 32 + chestRise * 0.4, 116, 36, 14);
+    ctx.fill();
+
+    // Lower Ninja Face Mask Covering Nose & Mouth
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 64, cy + 2 + chestRise * 0.4);
+    ctx.quadraticCurveTo(cx, cy - 6 + breathCycle * 3, cx + 64, cy + 2 + chestRise * 0.4);
+    ctx.lineTo(cx + 54, cy + 68 + chestRise * 0.4);
+    ctx.quadraticCurveTo(cx, cy + 82 + chestRise * 0.4, cx - 54, cy + 68 + chestRise * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crimson Headband Tied Across Forehead
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(cx - 76, cy - 58 + chestRise * 0.4, 152, 20);
+    ctx.strokeRect(cx - 76, cy - 58 + chestRise * 0.4, 152, 20);
+
+    // Wide, Mortified Eyes Staring Downward at His Bloodied Hands
+    for (const side of Array.of(-1, 1)) {
+      const ex = cx + side * 27;
+      const ey = cy - 14 + chestRise * 0.4;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, 18, 13, side * -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(ex + tremble * 0.3, ey + 5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(ex - side * 16, ey - 16);
+      ctx.lineTo(ex + side * 15, ey - 9);
+      ctx.stroke();
+    }
+
+    // Mistrz's Trembling Hands & Crimson Wraps Raised in Foreground — Covered in Blood
+    for (const side of Array.of(-1, 1)) {
+      const hx = cx + side * 74 + tremble;
+      const hy = cy + 148 + chestRise * 0.7;
+
+      ctx.fillStyle = '#991b1b';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(hx - 24, hy + 18, 48, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f5d0a9';
+      ctx.beginPath();
+      ctx.roundRect(hx - 28, hy - 34, 56, 62, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.roundRect(hx - 26, hy - 33, 52, 36, 10);
+      ctx.fill();
+
+      const dripY = (krukScene.timer * 0.85 + (side === 1 ? 14 : 0)) % 36;
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.arc(hx - side * 8, hy + 12 + dripY, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawCinemaBarsAndRain(0.28);
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+    ctx.fillRect(w * 0.14, h - 128, w * 0.72, 68);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'italic 15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Behind his mask, Mistrz freezes—staring at the blood on his hands as a shaky breath escapes him.', w * 0.5, h - 96);
+
+    if (krukScene.timer > 90) {
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('[SPACE / ENTER] TURN AND WALK AWAY', w * 0.5, h - 72);
+    }
+
+    ctx.restore();
+    return;
+  }
+  // =========================================================================
+  // CAMERA ANGLE 4: DEEP 3D-PERSPECTIVE ALLEY SHOT — WALKING AWAY INTO THE FOG
+  // =========================================================================
+  ctx.save();
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(0, 0, w, h);
+
+  const vanishX = w * 0.5;
+  const vanishY = h * 0.34;
+
+  // Perspective Alley Walls converging toward the misty streetlamp in the distance
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(vanishX - 55, vanishY);
+  ctx.lineTo(vanishX - 55, vanishY + 75);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(w, 0);
+  ctx.lineTo(vanishX + 55, vanishY);
+  ctx.lineTo(vanishX + 55, vanishY + 75);
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Distant Misty Amber Streetlamp at the end of Ulica Diabła
+  const farGlow = ctx.createRadialGradient(vanishX, vanishY + 18, 4, vanishX, vanishY + 18, 175);
+  farGlow.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+  farGlow.addColorStop(0.5, 'rgba(217, 119, 6, 0.14)');
+  farGlow.addColorStop(1, 'rgba(2, 6, 23, 0)');
+  ctx.fillStyle = farGlow;
+  ctx.beginPath();
+  ctx.arc(vanishX, vanishY + 18, 175, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Perspective Wet Cobblestone Ground
+  const streetGrad = ctx.createLinearGradient(0, vanishY + 75, 0, h);
+  streetGrad.addColorStop(0, '#0f172a');
+  streetGrad.addColorStop(1, '#020617');
+  ctx.fillStyle = streetGrad;
+  ctx.beginPath();
+  ctx.moveTo(vanishX - 55, vanishY + 75);
+  ctx.lineTo(vanishX + 55, vanishY + 75);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Foreground Right: Kruk's Lifeless Body & Blood Pool left behind on the stones
+  const fgBlood = ctx.createRadialGradient(w * 0.72, h * 0.78, 10, w * 0.72, h * 0.78, 130);
+  fgBlood.addColorStop(0, 'rgba(127, 29, 29, 0.95)');
+  fgBlood.addColorStop(1, 'rgba(69, 10, 10, 0)');
+  ctx.fillStyle = fgBlood;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.72, h * 0.78, 130, 34, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.70, h * 0.75, 78, 28, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Midground Center: Mistrz Walking Away Into the Fog (Shrinking in 3D Perspective!)
+  const progress = Math.min(0.88, krukScene.timer / 260);
+  const scale = 1.0 - progress * 0.68;
+  const mx = vanishX - 24 * (1 - progress);
+  const my = h * 0.76 - progress * (h * 0.34);
+  const stepSway = Math.sin(krukScene.timer * 0.14) * 4 * scale;
+
+  ctx.save();
+  ctx.translate(mx + stepSway, my);
+  ctx.scale(scale, scale);
+
+  // Back-view of Mistrz's White Gi, Dark Ninja Hood & Flowing Crimson Headband Tails
+  ctx.fillStyle = '#cbd5e1';
+  ctx.beginPath();
+  ctx.moveTo(-24, -95);
+  ctx.lineTo(24, -95);
+  ctx.lineTo(28, -20);
+  ctx.lineTo(-28, -20);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dark Ninja Hood & Red Headband Knot from behind
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(0, -112, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(-16, -116, 32, 6);
+  ctx.beginPath();
+  ctx.moveTo(0, -112);
+  ctx.lineTo(-14 + Math.sin(f * 0.2) * 5, -92);
+  ctx.lineTo(8 + Math.sin(f * 0.2) * 5, -90);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  drawCinemaBarsAndRain(0.32);
+
+  // Final Title Card Overlay
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+  ctx.fillRect(w * 0.18, 62, w * 0.64, 44);
+  ctx.fillStyle = '#f87171';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('THE CURSE OF ULICA DIABŁA WAS REAL. ONLY ONE WALKED AWAY.', w * 0.5, 89);
+
+  if (krukScene.timer > 90) {
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('[SPACE / ENTER] RETURN TO MENU', w * 0.5, h - 62);
+  }
+
+  ctx.restore();
+};
