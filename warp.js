@@ -265,3 +265,24 @@ Renderer.prototype.render = function (engine) {
     ctx.restore();
   }
 };
+// Draw a clean [ WARP ] button in the bottom-right corner of the Title Screen (no password shown)
+const _origRenderWarpBtn = Renderer.prototype.render;
+Renderer.prototype.render = function (engine) {
+  _origRenderWarpBtn.call(this, engine);
+  if (menuState.screen === 'TITLE' && !warpState.open && !warpState.prompting) {
+    const { ctx } = this;
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(w - 110, h - 42, 92, 26);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(w - 110, h - 42, 92, 26);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('[ WARP ]', w - 64, h - 25);
+    ctx.restore();
+  }
+};
