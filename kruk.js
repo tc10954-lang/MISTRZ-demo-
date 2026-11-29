@@ -1516,3 +1516,12 @@ drawKrukCutsceneScreen = function (renderer, engine) {
 
   ctx.restore();
 };
+// Route KRUK_SCENE directly to the upgraded 4-camera-angle cinematic renderer
+const _useUpgradedKrukCutscene = Renderer.prototype.render;
+Renderer.prototype.render = function (engine) {
+  if (menuState.screen === 'KRUK_SCENE') {
+    drawKrukCutsceneScreen(this, engine);
+    return;
+  }
+  _useUpgradedKrukCutscene.call(this, engine);
+};
