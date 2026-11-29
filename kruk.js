@@ -1721,3 +1721,90 @@ drawKrukCutsceneScreen = function (renderer, engine) {
 
   ctx.restore();
 };
+// Replace Camera Angle 1 with a 2.6x Dutch-tilt close-up of Kruk's ACTUAL fighter model in the blood pool
+const _realKrukSpriteOutro = drawKrukCutsceneScreen;
+drawKrukCutsceneScreen = function (renderer, engine) {
+  if (krukScene.mode !== 'OUTRO' || krukScene.step !== 0) {
+    _realKrukSpriteOutro(renderer, engine);
+    return;
+  }
+
+  krukScene.timer++;
+  const { ctx } = renderer;
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  const f = engine.state.frame;
+  const lineText = '"Go on, finish me."';
+  if (f % 3 === 0 && krukScene.charIndex < lineText.length) krukScene.charIndex++;
+
+  ctx.save();
+
+  // Dramatic 2.6x Dutch-Tilt Camera Zoom focused directly on Kruk collapsed on the cobblestones
+  const zoom = 2.55;
+  const targetX = w * 0.52;
+  const targetY = h * 0.62;
+  ctx.translate(w * 0.5, h * 0.52);
+  ctx.rotate(-0.07);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-targetX, -targetY);
+
+  // Draw the real rainy Ulica Diabła stage zoomed in
+  drawUlicaDiablaStage(ctx, f, w * 0.5, targetY, w, h);
+
+  // Spreading crimson blood pool directly beneath Kruk's actual body
+  const poolR = Math.min(82, 26 + krukScene.timer * 0.35);
+  const bloodGrad = ctx.createRadialGradient(targetX + 8, targetY + 2, 4, targetX + 8, targetY + 2, poolR);
+  bloodGrad.addColorStop(0, 'rgba(69, 10, 10, 0.98)');
+  bloodGrad.addColorStop(0.65, 'rgba(153, 27, 27, 0.9)');
+  bloodGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+  ctx.fillStyle = bloodGrad;
+  ctx.beginPath();
+  ctx.ellipse(targetX + 8, targetY + 2, poolR, poolR * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Render Kruk's ACTUAL in-game fighter model collapsed on the ground!
+  const kRealDown = Object.assign({}, engine.state.fighters.at(1), {
+    name: 'KRUK',
+    x: toFixed(16),
+    y: 0,
+    facing: -1,
+    state: 'KNOCKDOWN',
+    superMeter: 0,
+  });
+  renderer.drawFighter(kRealDown, f, w * 0.5, targetY);
+
+  // Crimson blood stain on Kruk's face & emerald scarf
+  ctx.fillStyle = 'rgba(153, 27, 27, 0.85)';
+  ctx.beginPath();
+  ctx.arc(targetX - 38, targetY - 12, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // Widescreen Cinema Letterbox Bars & Subtitle Box
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, w, 46);
+  ctx.fillRect(0, h - 46, w, 46);
+
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+  ctx.fillRect(w * 0.14, h - 134, w * 0.72, 74);
+  ctx.strokeStyle = '#991b1b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(w * 0.14, h - 134, w * 0.72, 74);
+
+  ctx.fillStyle = '#10b981';
+  ctx.font = '900 13px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('KRUK', w * 0.16, h - 110);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'italic 18px system-ui, sans-serif';
+  ctx.fillText(lineText.slice(0, krukScene.charIndex), w * 0.16, h - 80);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('[SPACE / ENTER]', w * 0.84, h - 72);
+  ctx.restore();
+};
