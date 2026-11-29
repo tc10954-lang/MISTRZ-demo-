@@ -964,3 +964,23 @@ GameEngine.prototype.reset = function () {
     }
   }
 };
+// Trigger Kruk's rainy Ulica Diabła intro on the first frame AFTER menu.js switches to PLAYING
+let krukNeedsIntro = false;
+
+const _introCatchReset = GameEngine.prototype.reset;
+GameEngine.prototype.reset = function () {
+  _introCatchReset.call(this);
+  if (activeEnemyId === 'KRUK' && menuState.screen !== 'KRUK_SCENE' && !krukScene.outroTriggered) {
+    krukNeedsIntro = true;
+  }
+};
+
+const _introCatchTick = GameEngine.prototype.tick;
+GameEngine.prototype.tick = function (p1Btns, p2Btns) {
+  if (menuState.screen === 'PLAYING' && activeEnemyId === 'KRUK' && krukNeedsIntro) {
+    krukNeedsIntro = false;
+    startKrukIntro();
+    return;
+  }
+  _introCatchTick.call(this, p1Btns, p2Btns);
+};
