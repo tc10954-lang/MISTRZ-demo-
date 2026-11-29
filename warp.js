@@ -267,3 +267,48 @@ Renderer.prototype.render = function (engine) {
     ctx.restore();
   }
 };
+// Remove the spoiler corner text and make "0456" work reliably anywhere on the menu!
+Renderer.prototype.render = function (engine) {
+  _origRenderWarp.call(this, engine);
+
+  // Paint over the old corner hint cleanly with the menu background edge
+  if (menuState.screen === 'TITLE' && !warpState.open && !warpState.prompting) {
+    const { ctx } = this;
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    ctx.save();
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(w - 175, h - 30, 165, 24);
+    ctx.restore();
+  }
+};
+
+// Reliable Digit0-9 / Numpad0-9 listener so typing "0456" on the menu always triggers
+window.addEventListener('keydown', (e) => {
+  if (warpState.open || warpState.prompting) return;
+  let digit = '';
+  if (e.code && e.code.startsWith('Digit')) digit = e.code.replace('Digit', '');
+  else if (e.code && e.code.startsWith('Numpad')) digit = e.code.replace('Numpad', '');
+  if (digit.length === 1 && menuState.screen !== 'PLAYING') {
+    warpState.buffer = (warpState.buffer + digit).slice(-4);
+    if (warpState.buffer === WARP_CODE) {
+      warpState.buffer = '';
+      warpState.open = true;
+      warpState.selectedIndex = 0;
+    }
+  }
+}, true);
+
+// Secret bottom-right corner click opens the Passcode Prompt box without revealing the code
+window.addEventListener('pointerdown', (e) => {
+  if (menuState.screen === 'TITLE' && !warpState.open && !warpState.prompting) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (x > rect.width - 90 && y > rect.height - 60) {
+      warpState.prompting = true;
+      warpState.typed = '';
+    }
+  }
+});
+
